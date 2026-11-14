@@ -17,7 +17,7 @@
 
 ```text
 --rupix-pipe <pipe-name>
---rupix-protocol <插件声明的 protocol>（当前 1）
+--rupix-protocol <插件声明的 protocol>（当前 1 或 2）
 ```
 
 插件必须解析这两个参数；未知参数忽略。
@@ -96,7 +96,7 @@
 {"protocol": 1, "ok": true, "settings": {"open_url": "1"}}
 ```
 
-- `protocol` 必须落在宿主支持区间（当前 `1..=1`）。宿主按**插件声明的版本**握手；
+- `protocol` 必须落在宿主支持区间（当前 `1..=2`）。宿主按**插件声明的版本**握手；
   旧版插件在区间内继续可跑（宿主升级后不要求插件重编）。
 - `ok=false` 必须有 `error`。
 - `text` / `image` 可同时存在。

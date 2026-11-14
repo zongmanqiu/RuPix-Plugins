@@ -31,7 +31,7 @@ fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
     let pipe = arg_value(&args, "--rupix-pipe").ok_or("missing --rupix-pipe")?;
     let protocol = arg_value(&args, "--rupix-protocol").unwrap_or("1");
-    if protocol != "1" {
+    if protocol != "1" && protocol != "2" {
         return Err(format!("unsupported protocol {protocol}"));
     }
 
@@ -76,15 +76,70 @@ fn build_response(request: &Value, want_image: bool) -> Value {
     };
     let h = Histogram::accumulate(&img);
     if h.counted == 0 {
-        return json!({"protocol":1,"ok":false,"error":
+        return json!({"protocol":2,"ok":false,"error":
             "整图没有可见像素（全部 alpha=0），没有明暗分布可统计。"});
     }
-    let mut resp = json!({"protocol":1,"ok":true,"text":h.report_with(want_image, input_of(request))});
+    let protocol = request
+        .get("protocol")
+        .and_then(Value::as_u64)
+        .unwrap_or(1);
+    if protocol >= 2 {
+        // 协议 v2：一次运行输出一张面板卡，卡内按顺序放图、摘要表、完整报告表。
+        let mut outputs = Vec::new();
+        if want_image {
+            let (_ext, b64) = chart_payload(&h);
+            outputs.push(json!({
+                "type": "image", "title": "色阶分布",
+                "format": "png", "base64": b64
+            }));
+        }
+        outputs.push(json!({
+            "type": "table", "title": "摘要",
+            "rows": summary_rows(&h)
+        }));
+        // 报告也走两列表格：左列行头、右列内容，长内容在右列范围内换行；
+        // 纯文本（v1）仍由 report_with 拼。
+        let report: Vec<[String; 2]> = h
+            .report_rows(want_image, input_of(request))
+            .into_iter()
+            .map(|(k, v)| [k.to_string(), v])
+            .collect();
+        outputs.push(json!({
+            "type": "table", "title": "报告", "rows": report
+        }));
+        return json!({"protocol":2,"ok":true,"outputs":outputs});
+    }
+    // 协议 v1 旧宿主：保留原文本 + open_image 行为。
+    let report = h.report_with(want_image, input_of(request));
+    let mut resp = json!({"protocol":1,"ok":true,"text":report});
     if want_image {
         let (ext, b64) = chart_payload(&h);
         resp["open_image"] = json!({"ext": ext, "base64": b64});
     }
     resp
+}
+
+/// 面板摘要表：只放最常看的几个数，完整解释仍归下面的文本报告。
+fn summary_rows(h: &Histogram) -> Vec<[String; 2]> {
+    let pct = |n: u64| {
+        if h.counted == 0 {
+            "0.0%".to_string()
+        } else {
+            format!("{:.1}%", n as f64 * 100.0 / h.counted as f64)
+        }
+    };
+    let mean = |ch| format!("{:.0}", h.mean(ch));
+    let peak = h.peak_bin(hist::CH_L);
+    vec![
+        ["均值".into(), mean(hist::CH_L)],
+        ["中位箱".into(), h.median_bin(hist::CH_L).to_string()],
+        ["峰值箱".into(), peak.to_string()],
+        ["暗部溢出".into(), pct(h.luma_range(0, 5))],
+        ["高光溢出".into(), pct(h.luma_range(250, 255))],
+        ["R 均值".into(), mean(hist::CH_R)],
+        ["G 均值".into(), mean(hist::CH_G)],
+        ["B 均值".into(), mean(hist::CH_B)],
+    ]
 }
 
 /// 这份像素的来路：宿主在请求里给 `source` 与 `sample_step`。

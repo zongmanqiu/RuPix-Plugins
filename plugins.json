@@ -17,7 +17,7 @@
     "author": "RuPix",
     "license": "MIT",
     "file": "channels_0.1.2.zip",
-    "size": 109687,
+    "size": 109685,
     "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/channels_0.1.2/channels_0.1.2.zip",
     "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/channels_0.1.2/channels_0.1.2.zip"
   },
@@ -45,25 +45,25 @@
   {
     "id": "levels",
     "name": "色阶分析",
-    "version": "0.1.7",
-    "protocol": 1,
-    "min_host": "0.1.0",
+    "version": "0.2.0",
+    "protocol": 2,
+    "min_host": "0.4.0",
     "kind": "command",
-    "description": "把当前图片的明暗家底摊开：统计 R/G/B/亮度四组 256 箱，报出均值、中位数、峰值箱、暗部与高光溢出比例、三通道均值与偏色提示；同时自己画一张 640x360 的 PNG（四条平滑曲线叠加，只描线不上面积色，横轴 5 档刻度、纵轴标占全图的百分比，按峰值自适应），由宿主开新看图窗口显示。超过 8 MP 的大图由宿主每 N 像素取 1 点抽样下发（只挑不混，直方图不因抽样失真），报告里如实写明覆盖率；小图仍是全量。宿主零改动，插件零新增依赖",
+    "description": "把当前图片的明暗家底摊开：统计 R/G/B/亮度四组 256 箱，报出均值、中位数、峰值箱、暗部与高光溢出比例、三通道均值与偏色提示；同时自己画一张 640x360 的 PNG（四条平滑曲线叠加，只描线不上面积色，横轴 5 档刻度、纵轴标占全图的百分比，按峰值自适应），协议 v2 起图、摘要表与完整报告一起交给宿主，在右侧信息面板里合成一张卡；旧宿主仍开新看图窗口。超过 8 MP 的大图由宿主每 N 像素取 1 点抽样下发（只挑不混，直方图不因抽样失真），报告里如实写明覆盖率；小图仍是全量。插件零新增依赖",
     "capabilities": [
       "image.read",
       "image.sampled",
       "settings.read",
       "settings.write",
-      "open.file"
+      "ui.panel"
     ],
-    "released": "2026-11-07",
+    "released": "2026-11-14",
     "author": "RuPix",
     "license": "MIT",
-    "file": "levels_0.1.7.zip",
-    "size": 127350,
-    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/levels_0.1.7/levels_0.1.7.zip",
-    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/levels_0.1.7/levels_0.1.7.zip"
+    "file": "levels_0.2.0.zip",
+    "size": 134561,
+    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/levels_0.2.0/levels_0.2.0.zip",
+    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/levels_0.2.0/levels_0.2.0.zip"
   },
   {
     "id": "ocr",
@@ -85,7 +85,7 @@
     "author": "RuPix",
     "license": "MIT",
     "file": "ocr_0.1.0.zip",
-    "size": 21068395,
+    "size": 21068394,
     "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip",
     "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip"
   },
@@ -108,7 +108,7 @@
     "author": "RuPix",
     "license": "MIT",
     "file": "scan_0.1.0.zip",
-    "size": 798029,
+    "size": 798030,
     "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip",
     "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip"
   }

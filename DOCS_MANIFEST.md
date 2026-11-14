@@ -10,6 +10,7 @@
 | `开发指南.md` | 新增、构建、验收、发布、改协议顺序变化 | 自检 |
 | `protocol/manifest.schema.json` | manifest 字段或校验规则变化 | `python tools/check_manifests.py` |
 | `protocol/protocol-v1.md` | 管道帧、请求响应、共享内存布局变化 | 与宿主 `docs/扩展体系.md` 交叉核对 |
+| `protocol/protocol-v2.md` | 协议 v2 的 `outputs` 输出块、图片限制、兼容口径变化 | 与宿主 `docs/扩展体系.md` §5.3 / §5.8 交叉核对 |
 | `plugins/README.md` | 插件目录约定或清单变化 | 自检 |
 | `plugins/<id>/README.md` | 该插件的当前能力、限制、构建与冒烟方式变化 | `python tools/check_docs.py`（存在性）+ 自检 |
 | `plugins/<id>/HISTORY.md` | **该插件每次对外变化**（发 release 的说明文字从这里抄；版本递增同一次加一条） | `python tools/check_docs.py` 第 5 查（三份人读文件齐备、每条标题 `## <版本> — <日期> — protocol N`、首条版本/日期/protocol = manifest、条目不写发布进度） |

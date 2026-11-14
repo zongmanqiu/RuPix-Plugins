@@ -40,7 +40,7 @@ impl Input {
             // 仍要把"这是抽样"说出来，不能退回"全量"。
             return if self.step > 1 {
                 format!(
-                    "**抽样统计**：每 {} 像素取 1 点 ⇒ {w}×{h} 共 {} 个样本（宿主未给原图尺寸）",
+                    "抽样统计：每 {} 像素取 1 点 ⇒ {w}×{h} 共 {} 个样本（宿主未给原图尺寸）",
                     self.step,
                     w as u64 * h as u64
                 )
@@ -56,13 +56,13 @@ impl Input {
         let cover = got as f64 * 100.0 / src_total as f64;
         if self.step > 1 {
             format!(
-                "**抽样统计**：原图 {sw}×{sh}，每 {} 像素取 1 点 ⇒ {w}×{h} 共 {got} 个样本，\
+                "抽样统计：原图 {sw}×{sh}，每 {} 像素取 1 点 ⇒ {w}×{h} 共 {got} 个样本，\
                  覆盖原图 {cover:.2}%；每个样本都是原图上真实存在的原始像素，未做平均",
                 self.step
             )
         } else if got < src_total {
             format!(
-                "**预览档**：原图 {sw}×{sh}，本次只拿到 {w}×{h}（覆盖 {cover:.2}%）；\
+                "预览档：原图 {sw}×{sh}，本次只拿到 {w}×{h}（覆盖 {cover:.2}%）；\
                  放大到 100% 再分析可获得更高档位"
             )
         } else {
@@ -194,8 +194,11 @@ impl Histogram {
         self.report_with(with_image, Input::FULL)
     }
 
-    /// 带**来路**的报告。`input` 说清这份像素对应原图多少，报告才可能不撒谎。
-    pub fn report_with(&self, with_image: bool, input: Input) -> String {
+    /// 报告的行头 + 内容（v2 面板用两列表格；v1 文本报告由 [`report_with`] 拼）。
+    ///
+    /// 每行一个行头：统计范围 / 亮度 / 暗部溢出 / 高光溢出 / 三通道均值 / 读法 /
+    /// 纵轴 / 图形。数字口径不变。
+    pub fn report_rows(&self, with_image: bool, input: Input) -> Vec<(&'static str, String)> {
         let pct = |n: u64| -> String {
             if self.counted == 0 {
                 "0.00%".to_string()
@@ -219,50 +222,86 @@ impl Histogram {
         };
         let chart = if with_image {
             "已生成 640×360 PNG（四条平滑曲线叠加在同一绘图区，只描线、不给曲线下面积上色，\
-             交叉处也能分清），由宿主开**新的看图窗口**显示；红=R、绿=G、蓝=B、白=亮度，\
+             交叉处也能分清），随本次结果一起交给宿主显示；红=R、绿=G、蓝=B、白=亮度，\
              四条曲线共用同一纵轴"
         } else {
             "本次按设置只出文本，未生成图形（设置里打开「同时生成分布曲线图」即可看图）"
         };
         let peak = self.peak_bin(CH_L);
         let coverage = input.coverage_note(self.width, self.height);
-        format!(
-            "## 色阶分析\n\n\
-             - **统计范围**：{w}×{h} 共 {total} 像素，**实际统计 {counted} 点**（{coverage}），\
-             跳过全透明 {transparent} 点。\n\
-             - **亮度**（Rec.601 整数近似 `(77R+150G+29B)>>8`）：均值 {mean:.1} / \
-             中位数箱 {median} / 峰值箱 {peak}（{peak_n} 点）。\n\
-             - **暗部溢出**（亮度 0–5）：{dark} 点（{dark_pct}）；\
-             **高光溢出**（亮度 250–255）：{bright} 点（{bright_pct}）。\n\
-             - **三通道均值**：R {mr:.1} / G {mg:.1} / B {mb:.1} → {tint}。\n\
-             - **读法**：柱子贴左边 = 暗部糊成死黑；贴右边 = 高光死白、细节丢了；\
-             山形居中且两头不贴边 = 明暗都有内容。\n\
-             - **纵轴**：四格共用同一纵轴，满格 = 四组里最大的那一箱（{gpeak} 点，\
-             占实际统计 {counted} 点的 {gpeak_pct}）；图上五条刻度（基线 0.00% 起）标的是占全图的百分比，\
-             理论上限 100%（所有可见像素落在同一箱）。\n\
-             - **图形**：{chart}。\n",
-            w = self.width,
-            h = self.height,
-            total = self.total_pixels(),
-            counted = self.counted,
-            transparent = self.transparent,
-            coverage = coverage,
-            mean = self.mean(CH_L),
-            median = self.median_bin(CH_L),
-            peak = peak,
-            peak_n = self.bins[CH_L][peak],
-            dark = dark,
-            dark_pct = pct(dark),
-            bright = bright,
-            bright_pct = pct(bright),
-            mr = means[0],
-            mg = means[1],
-            mb = means[2],
-            tint = tint,
-            gpeak = self.global_peak(),
-            gpeak_pct = pct(self.global_peak() as u64),
-            chart = chart,
-        )
+        vec![
+            (
+                "统计范围",
+                format!(
+                    "{}×{} 共 {} 像素；实际统计 {} 点（{}），跳过全透明 {} 点。",
+                    self.width,
+                    self.height,
+                    self.total_pixels(),
+                    self.counted,
+                    coverage,
+                    self.transparent
+                ),
+            ),
+            (
+                "亮度",
+                format!(
+                    "均值 {:.1} / 中位数箱 {} / 峰值箱 {}（{} 点）。",
+                    self.mean(CH_L),
+                    self.median_bin(CH_L),
+                    peak,
+                    self.bins[CH_L][peak]
+                ),
+            ),
+            (
+                "暗部溢出",
+                format!("亮度 0–5：{} 点（{}）。", dark, pct(dark)),
+            ),
+            (
+                "高光溢出",
+                format!("亮度 250–255：{} 点（{}）。", bright, pct(bright)),
+            ),
+            (
+                "三通道均值",
+                format!(
+                    "R {:.1} / G {:.1} / B {:.1} → {}。",
+                    means[0], means[1], means[2], tint
+                ),
+            ),
+            (
+                "读法",
+                "柱子贴左边 = 暗部糊成死黑；贴右边 = 高光死白、细节丢了；\
+                 山形居中且两头不贴边 = 明暗都有内容。"
+                    .to_string(),
+            ),
+            (
+                "纵轴",
+                format!(
+                    "四格共用同一纵轴，满格 = 四组里最大的那一箱（{} 点，占实际统计 {} 点的 {}）；\
+                     图上五条刻度（基线 0.00% 起）标的是占全图的百分比，\
+                     理论上限 100%（所有可见像素落在同一箱）。",
+                    self.global_peak(),
+                    self.counted,
+                    pct(self.global_peak() as u64)
+                ),
+            ),
+            ("图形", format!("{}。", chart)),
+        ]
+    }
+
+    /// 纯文本报告（v1）：行头补全角空格到同宽，内容跟在后面。
+    pub fn report_with(&self, with_image: bool, input: Input) -> String {
+        let rows = self.report_rows(with_image, input);
+        let max_label = rows.iter().map(|(k, _)| k.chars().count()).max().unwrap_or(0);
+        let mut out = String::new();
+        for (label, value) in rows {
+            out.push_str(label);
+            for _ in label.chars().count()..=max_label {
+                out.push('　');
+            }
+            out.push_str(&value);
+            out.push('\n');
+        }
+        out.trim_end().to_string()
     }
 }
 
