@@ -1,5 +1,7 @@
 # checkup 历史
 
+> **2026-11-14 起已停编**：本插件不再单独发布，也不再随 `analyze` 发布；源码保留作历史参考。
+
 > 只记这枚插件**对外可见**的变化：结果内容、manifest 的能力与设置项、随包文件。
 > 协议与字段本身的史在 `protocol/protocol-v1.md` 与 `插件开发规范.md`（都在仓库根方向）；这里不重复。
 > 标题版本 = `manifest.json` 的 `version`，日期 = `plugins.json` 的 `released`。

@@ -1,69 +1,27 @@
 [
   {
-    "id": "channels",
-    "name": "通道调色",
-    "version": "0.1.2",
-    "protocol": 1,
-    "min_host": "0.1.0",
-    "kind": "editor",
-    "description": "右键「插件 → 通道调色」或按快捷键打开调色窗：六条滑块控制 R/G/B 的增益与偏置，第七条「暗部补偿 (Gamma)」用曲线只抬暗部、亮部基本不动；拖动时看图窗里的图立刻跟着变，关窗即生效，不需要「完成」。预设是一组组数值（滤镜），「反相」就是三通道增益 -100%、偏置 255，「暗部补偿」就是 Gamma 180；拖任一条滑块自动回落「自定义」。窗内「另存为…」存 PNG、「还原」清掉调色。只改显示、不写文件。",
-    "capabilities": [
-      "image.read",
-      "image.write",
-      "settings.read",
-      "settings.write"
-    ],
-    "released": "2026-11-07",
-    "author": "RuPix",
-    "license": "MIT",
-    "file": "channels_0.1.2.zip",
-    "size": 109685,
-    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/channels_0.1.2/channels_0.1.2.zip",
-    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/channels_0.1.2/channels_0.1.2.zip"
-  },
-  {
-    "id": "checkup",
-    "name": "图片体检",
-    "version": "0.1.0",
-    "protocol": 1,
-    "min_host": "0.1.0",
-    "kind": "command",
-    "description": "对当前图片一次算完六段读数：尺寸与比例 / 透明度 / 平均色 / 主色板 / 前后景对比度（WCAG 2.1）/ 清晰度（拉普拉斯方差）。公式写死并注明出处，每段印出实际采样点数，结果是一段可复制的 Markdown",
-    "capabilities": [
-      "image.read",
-      "settings.read",
-      "settings.write"
-    ],
-    "released": "2026-10-31",
-    "author": "RuPix",
-    "license": "MIT",
-    "file": "checkup_0.1.0.zip",
-    "size": 140159,
-    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/checkup_0.1.0/checkup_0.1.0.zip",
-    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/checkup_0.1.0/checkup_0.1.0.zip"
-  },
-  {
-    "id": "levels",
-    "name": "色阶分析",
-    "version": "0.2.0",
+    "id": "analyze",
+    "name": "图片分析",
+    "version": "0.1.1",
     "protocol": 2,
     "min_host": "0.4.0",
     "kind": "command",
-    "description": "把当前图片的明暗家底摊开：统计 R/G/B/亮度四组 256 箱，报出均值、中位数、峰值箱、暗部与高光溢出比例、三通道均值与偏色提示；同时自己画一张 640x360 的 PNG（四条平滑曲线叠加，只描线不上面积色，横轴 5 档刻度、纵轴标占全图的百分比，按峰值自适应），协议 v2 起图、摘要表与完整报告一起交给宿主，在右侧信息面板里合成一张卡；旧宿主仍开新看图窗口。超过 8 MP 的大图由宿主每 N 像素取 1 点抽样下发（只挑不混，直方图不因抽样失真），报告里如实写明覆盖率；小图仍是全量。插件零新增依赖",
+    "description": "一个包两种分析：色阶分析（R/G/B/亮度直方图，输出到信息面板）、通道调色（编辑型，六条滑块 + 暗部补偿，实时预览）。两个命令各自有设置与快捷键。",
     "capabilities": [
       "image.read",
       "image.sampled",
       "settings.read",
       "settings.write",
-      "ui.panel"
+      "ui.panel",
+      "image.write"
     ],
-    "released": "2026-11-14",
+    "released": "2026-11-15",
     "author": "RuPix",
     "license": "MIT",
-    "file": "levels_0.2.0.zip",
-    "size": 134561,
-    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/levels_0.2.0/levels_0.2.0.zip",
-    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/levels_0.2.0/levels_0.2.0.zip"
+    "file": "analyze_0.1.1.zip",
+    "size": 233046,
+    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip",
+    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip"
   },
   {
     "id": "ocr",

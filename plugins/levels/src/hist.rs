@@ -28,46 +28,18 @@ impl Input {
         step: 1,
     };
 
-    /// 报告里那半句"这份统计覆盖原图多少"。
+    /// 这份像素覆盖原图的比例（百分比）；宿主没给原图尺寸时返回 `None`。
     ///
-    /// 三态，缺一态就会撒谎：
-    /// - 全量：`source` 与图尺寸一致、且没抽样；
-    /// - **抽样**：`step > 1`，说清原图多大、每几点取一、总共多少样本；
-    /// - **预览档**：`step == 1` 但图比原图小（首帧视口档），说清"这是哪一档、怎么拿到更高"。
-    pub fn coverage_note(&self, w: usize, h: usize) -> String {
-        let Some((sw, sh)) = self.source else {
-            // 宿主给了抽样却没给原图尺寸（协议里两个字段是分开的可选项）：
-            // 仍要把"这是抽样"说出来，不能退回"全量"。
-            return if self.step > 1 {
-                format!(
-                    "抽样统计：每 {} 像素取 1 点 ⇒ {w}×{h} 共 {} 个样本（宿主未给原图尺寸）",
-                    self.step,
-                    w as u64 * h as u64
-                )
-            } else {
-                "全量，未抽稀".to_string()
-            };
-        };
-        let src_total = sw as u64 * sh as u64;
-        let got = w as u64 * h as u64;
-        if src_total == 0 {
-            return "全量，未抽稀".to_string();
+    /// 只给数，不再生成"全量 / 抽样 / 预览档"那几句说明；口径仍按三态事实：
+    /// `step > 1` 即抽样，`step == 1` 且像素比原图小即预览档——都体现在
+    /// `尺寸 / 原图 / 抽样步长 / 覆盖率` 四行里。
+    pub fn coverage_pct(&self, w: usize, h: usize) -> Option<f64> {
+        let (sw, sh) = self.source?;
+        let total = sw as u64 * sh as u64;
+        if total == 0 {
+            return None;
         }
-        let cover = got as f64 * 100.0 / src_total as f64;
-        if self.step > 1 {
-            format!(
-                "抽样统计：原图 {sw}×{sh}，每 {} 像素取 1 点 ⇒ {w}×{h} 共 {got} 个样本，\
-                 覆盖原图 {cover:.2}%；每个样本都是原图上真实存在的原始像素，未做平均",
-                self.step
-            )
-        } else if got < src_total {
-            format!(
-                "预览档：原图 {sw}×{sh}，本次只拿到 {w}×{h}（覆盖 {cover:.2}%）；\
-                 放大到 100% 再分析可获得更高档位"
-            )
-        } else {
-            "全量，未抽稀".to_string()
-        }
+        Some((w as u64 * h as u64) as f64 * 100.0 / total as f64)
     }
 }
 
@@ -76,11 +48,23 @@ pub const CH_R: usize = 0;
 pub const CH_G: usize = 1;
 pub const CH_B: usize = 2;
 pub const CH_L: usize = 3;
-pub const CH_NAMES: [&str; 4] = ["R", "G", "B", "亮度"];
 
 /// 亮度公式。单独留一个函数是为了让它能被单测直接钉住，而不是藏在循环里。
 pub fn luma(r: u8, g: u8, b: u8) -> u8 {
     ((77u32 * r as u32 + 150u32 * g as u32 + 29u32 * b as u32) >> 8) as u8
+}
+
+/// 千分位数字（报告里 2300 万像素写成 `23,043,840`，读得快）。
+fn num(n: u64) -> String {
+    let s = n.to_string();
+    let mut out = String::with_capacity(s.len() + s.len() / 3);
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -183,114 +167,64 @@ impl Histogram {
         self.counted + self.transparent
     }
 
-    /// 结果窗里那段可复制的 Markdown。`with_image` 只是"本次要不要出图"的说明，
-    /// 统计图本身与它无关——设不设置都不影响任何数字。
+    /// 数值统计行：面板表格与 v1 文本共用。
     ///
-    /// 便捷壳：不传来路 = 全量（0.1.6 及更早的报文，逐字不变）。
-    ///
-    /// 只给单测与内部默认用——生产路径一律 `report_with`（要带 `input_of` 读到的来路）。
-    #[cfg(test)]
-    pub fn report(&self, with_image: bool) -> String {
-        self.report_with(with_image, Input::FULL)
-    }
-
-    /// 报告的行头 + 内容（v2 面板用两列表格；v1 文本报告由 [`report_with`] 拼）。
-    ///
-    /// 每行一个行头：统计范围 / 亮度 / 暗部溢出 / 高光溢出 / 三通道均值 / 读法 /
-    /// 纵轴 / 图形。数字口径不变。
-    pub fn report_rows(&self, with_image: bool, input: Input) -> Vec<(&'static str, String)> {
-        let pct = |n: u64| -> String {
+    /// 2026-11-14 用户口径：「很多都是注释性的……直接给各种数字属性就行了」。
+    /// 所以这里**只有行头 + 数值**：不写读法、图形说明、纵轴解释，也不描述图表。
+    pub fn report_rows(&self, input: Input) -> Vec<(&'static str, String)> {
+        let pct = |n: u64| -> f64 {
             if self.counted == 0 {
-                "0.00%".to_string()
+                0.0
             } else {
-                format!("{:.2}%", n as f64 * 100.0 / self.counted as f64)
+                n as f64 * 100.0 / self.counted as f64
             }
         };
         let dark = self.luma_range(0, 5);
         let bright = self.luma_range(250, 255);
+        let peak = self.peak_bin(CH_L);
         let means = [self.mean(CH_R), self.mean(CH_G), self.mean(CH_B)];
         let hi = means.iter().copied().fold(f64::MIN, f64::max);
         let lo = means.iter().copied().fold(f64::MAX, f64::min);
-        let delta = hi - lo;
-        let dominant_idx = means.iter().position(|m| *m == hi).unwrap_or(CH_R);
-        let dominant = CH_NAMES[dominant_idx];
-        let tint_word = ["红色", "绿色", "蓝色"][dominant_idx];
-        let tint = if delta > 12.0 {
-            format!("通道差 Δ={delta:.1} > 12，{dominant} 通道整体偏高，画面偏{tint_word}")
-        } else {
-            format!("通道差 Δ={delta:.1} ≤ 12，未见明显偏色")
-        };
-        let chart = if with_image {
-            "已生成 640×360 PNG（四条平滑曲线叠加在同一绘图区，只描线、不给曲线下面积上色，\
-             交叉处也能分清），随本次结果一起交给宿主显示；红=R、绿=G、蓝=B、白=亮度，\
-             四条曲线共用同一纵轴"
-        } else {
-            "本次按设置只出文本，未生成图形（设置里打开「同时生成分布曲线图」即可看图）"
-        };
-        let peak = self.peak_bin(CH_L);
-        let coverage = input.coverage_note(self.width, self.height);
-        vec![
-            (
-                "统计范围",
-                format!(
-                    "{}×{} 共 {} 像素；实际统计 {} 点（{}），跳过全透明 {} 点。",
-                    self.width,
-                    self.height,
-                    self.total_pixels(),
-                    self.counted,
-                    coverage,
-                    self.transparent
-                ),
-            ),
-            (
-                "亮度",
-                format!(
-                    "均值 {:.1} / 中位数箱 {} / 峰值箱 {}（{} 点）。",
-                    self.mean(CH_L),
-                    self.median_bin(CH_L),
-                    peak,
-                    self.bins[CH_L][peak]
-                ),
-            ),
-            (
-                "暗部溢出",
-                format!("亮度 0–5：{} 点（{}）。", dark, pct(dark)),
-            ),
-            (
-                "高光溢出",
-                format!("亮度 250–255：{} 点（{}）。", bright, pct(bright)),
-            ),
-            (
-                "三通道均值",
-                format!(
-                    "R {:.1} / G {:.1} / B {:.1} → {}。",
-                    means[0], means[1], means[2], tint
-                ),
-            ),
-            (
-                "读法",
-                "柱子贴左边 = 暗部糊成死黑；贴右边 = 高光死白、细节丢了；\
-                 山形居中且两头不贴边 = 明暗都有内容。"
-                    .to_string(),
-            ),
-            (
-                "纵轴",
-                format!(
-                    "四格共用同一纵轴，满格 = 四组里最大的那一箱（{} 点，占实际统计 {} 点的 {}）；\
-                     图上五条刻度（基线 0.00% 起）标的是占全图的百分比，\
-                     理论上限 100%（所有可见像素落在同一箱）。",
-                    self.global_peak(),
-                    self.counted,
-                    pct(self.global_peak() as u64)
-                ),
-            ),
-            ("图形", format!("{}。", chart)),
-        ]
+
+        let mut rows: Vec<(&'static str, String)> = Vec::with_capacity(18);
+        rows.push(("尺寸", format!("{}×{}", self.width, self.height)));
+        if let Some((sw, sh)) = input.source {
+            if (sw as usize, sh as usize) != (self.width, self.height) {
+                rows.push(("原图", format!("{sw}×{sh}")));
+            }
+        }
+        rows.push(("总像素", num(self.total_pixels())));
+        rows.push(("统计点", num(self.counted)));
+        rows.push(("透明跳过", num(self.transparent)));
+        rows.push(("抽样步长", input.step.max(1).to_string()));
+        if let Some(cover) = input.coverage_pct(self.width, self.height) {
+            rows.push(("覆盖率", format!("{cover:.2}%")));
+        }
+        rows.push(("亮度均值", format!("{:.1}", self.mean(CH_L))));
+        rows.push(("亮度中位", self.median_bin(CH_L).to_string()));
+        rows.push(("亮度峰值", peak.to_string()));
+        rows.push((
+            "峰值占比",
+            format!("{:.2}%", pct(self.bins[CH_L][peak] as u64)),
+        ));
+        rows.push((
+            "暗部溢出",
+            format!("{}（{:.2}%）", num(dark), pct(dark)),
+        ));
+        rows.push((
+            "高光溢出",
+            format!("{}（{:.2}%）", num(bright), pct(bright)),
+        ));
+        rows.push(("R 均值", format!("{:.1}", means[0])));
+        rows.push(("G 均值", format!("{:.1}", means[1])));
+        rows.push(("B 均值", format!("{:.1}", means[2])));
+        rows.push(("通道差", format!("{:.1}", hi - lo)));
+        rows
     }
 
     /// 纯文本报告（v1）：行头补全角空格到同宽，内容跟在后面。
-    pub fn report_with(&self, with_image: bool, input: Input) -> String {
-        let rows = self.report_rows(with_image, input);
+    pub fn report_with(&self, input: Input) -> String {
+        let rows = self.report_rows(input);
         let max_label = rows.iter().map(|(k, _)| k.chars().count()).max().unwrap_or(0);
         let mut out = String::new();
         for (label, value) in rows {
@@ -375,89 +309,68 @@ mod tests {
     }
 
     #[test]
-    fn report_states_full_coverage_and_the_chart_switch() {
+    fn report_rows_are_numeric_only() {
         let r = raster(&[[255, 0, 0, 255]; 4], 2, 2);
         let h = Histogram::accumulate(&r);
-        let on = h.report(true);
-        assert!(on.contains("全量，未抽稀"), "{on}");
-        assert!(on.contains("640×360 PNG"), "{on}");
-        assert!(on.contains("偏红色"), "{on}");
-        let off = h.report(false);
-        assert!(off.contains("未生成图形"), "{off}");
-        // 关掉图形不许改动任何一个数字。
-        assert_eq!(
-            on.split("三通道均值").next(),
-            off.split("三通道均值").next()
-        );
+        let rows = h.report_rows(Input::FULL);
+        let labels: Vec<&str> = rows.iter().map(|(k, _)| *k).collect();
+        for banned in ["读法", "图形", "纵轴", "三通道均值", "统计范围"] {
+            assert!(!labels.contains(&banned), "报告里不许再有说明性行：{banned}");
+        }
+        let value = |name: &str| {
+            rows.iter()
+                .find(|(k, _)| *k == name)
+                .map(|(_, v)| v.as_str())
+                .unwrap_or_else(|| panic!("缺 {name} 行"))
+        };
+        assert_eq!(value("尺寸"), "2×2");
+        assert_eq!(value("统计点"), "4");
+        assert_eq!(value("亮度均值"), "76.0");
+        assert_eq!(value("暗部溢出"), "0（0.00%）");
     }
 
+    /// 来路只落成数字：原图尺寸、抽样步长、覆盖率；不再写"全量 / 抽样 / 预览档"的句子。
     #[test]
-    fn report_names_the_axis_denominator_and_the_theoretical_ceiling() {
-        // 2x2 纯红：四组峰值箱都是 4 点，counted=4 ⇒ 满格 100.00%。
-        let r = raster(&[[255, 0, 0, 255]; 4], 2, 2);
-        let on = Histogram::accumulate(&r).report(true);
-        assert!(on.contains("4 点，占实际统计 4 点的 100.00%"), "{on}");
-        assert!(on.contains("理论上限 100%"), "{on}");
-        // 关掉图形同样不许改动任何一个纵轴数字。
-        let off = Histogram::accumulate(&r).report(false);
-        assert!(off.contains("4 点，占实际统计 4 点的 100.00%"), "{off}");
-    }
-
-    /// ★ 三态来路必须各说各话。0.1.6 之前一律印"全量，未抽稀"——
-    /// 在 561×561 的预览档上那是假话，在抽样图上是更严重的假话。
-    #[test]
-    fn coverage_note_tells_full_sample_and_preview_apart() {
+    fn coverage_is_reported_as_numbers() {
         let r = raster(&[[10, 20, 30, 255]; 4], 2, 2);
         let h = Histogram::accumulate(&r);
 
-        // ① 全量：宿主给的原图尺寸与这份像素一致。
-        let full = h.report_with(true, Input { source: Some((2, 2)), step: 1 });
-        assert!(full.contains("全量，未抽稀"), "{full}");
-
-        // ② 抽样：原图 4080²、这份 1020²、每 4 像素取 1 点 ⇒ 覆盖 6.25%。
-        //    覆盖率那半句直接测纯函数（不必为它造一张真的 1020² 图）。
-        let note = Input {
-            source: Some((4080, 4080)),
-            step: 4,
-        }
-        .coverage_note(1020, 1020);
-        assert!(note.contains("抽样统计"), "{note}");
-        assert!(note.contains("每 4 像素取 1 点"), "{note}");
-        assert!(note.contains("6.25%"), "1020²/4080² 应报 6.25%：{note}");
-        let sampled = h.report_with(
-            true,
+        assert_eq!(h.report_rows(Input::FULL).iter().find(|(k, _)| *k == "覆盖率"), None);
+        assert_eq!(
             Input {
-                source: Some((4080, 4080)),
-                step: 4,
-            },
-        );
-        assert!(sampled.contains("抽样统计"), "{sampled}");
-        assert!(!sampled.contains("全量"), "抽样图不许再声称全量：{sampled}");
-
-        // ③ 预览档：没抽样，但只有原图的一小块 —— 这正是"第一次能、第二次不能"那次的样子。
-        let preview = h.report_with(
-            true,
-            Input {
-                source: Some((4080, 4080)),
+                source: Some((2, 2)),
                 step: 1,
-            },
+            }
+            .coverage_pct(2, 2),
+            Some(100.0)
         );
-        assert!(preview.contains("预览档"), "{preview}");
-        assert!(preview.contains("4080×4080"), "{preview}");
-        assert!(
-            preview.contains("放大到 100%"),
-            "要说清怎么拿到更高档：{preview}"
+        assert_eq!(
+            Input {
+                source: Some((4, 4)),
+                step: 2,
+            }
+            .coverage_pct(2, 2),
+            Some(25.0)
         );
 
-        // ④ 宿主只给了 step、没给 source：仍须承认是抽样，不能退回"全量"。
-        let bare = h.report_with(
-            true,
-            Input {
-                source: None,
-                step: 8,
-            },
-        );
-        assert!(bare.contains("抽样统计"), "{bare}");
-        assert!(!bare.contains("全量"), "{bare}");
+        let sampled = h.report_rows(Input {
+            source: Some((4, 4)),
+            step: 2,
+        });
+        let value = |name: &str| {
+            sampled
+                .iter()
+                .find(|(k, _)| *k == name)
+                .map(|(_, v)| v.as_str())
+                .unwrap_or_else(|| panic!("缺 {name} 行"))
+        };
+        assert_eq!(value("原图"), "4×4");
+        assert_eq!(value("抽样步长"), "2");
+        assert_eq!(value("覆盖率"), "25.00%");
+        // v1 文本仍可用，且同样只有行头 + 数值。
+        let text = h.report_with(Input::FULL);
+        assert!(text.contains("亮度均值"), "{text}");
+        assert!(!text.contains("读法"), "{text}");
     }
+
 }

@@ -63,9 +63,15 @@ if ($LASTEXITCODE -ne 0) {
 New-Item -ItemType Directory -Force -Path $distRoot | Out-Null
 
 $built = 0
-$skipped = 0
+# 已并入 analyze 的源码目录：保留源码，但不再作为独立插件打包。
+$source_only = @("checkup", "levels", "channels")
 Get-ChildItem -LiteralPath $plugins -Directory | ForEach-Object {
     $id = $_.Name
+    if ($source_only -contains $id) {
+        Write-Host "skip $id (source-only; packaged by analyze)"
+        $skipped++
+        return
+    }
     $build = Join-Path $_.FullName "build.ps1"
     if (Test-Path -LiteralPath $build) {
         Write-Host "== build $id =="

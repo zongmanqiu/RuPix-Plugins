@@ -14,25 +14,23 @@
 
 | 插件 | 版本 | 形态 | ZIP 大小 | 发行日期 | Gitee | GitHub |
 |---|---:|---:|---:|---:|---|---|
-| `checkup`（图片体检） | 0.1.0 | 命令型 | 0.13 MB | 2026-10-31 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/checkup_0.1.0/checkup_0.1.0.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/checkup_0.1.0/checkup_0.1.0.zip) |
+| `analyze`（图片分析） | 0.1.1 | 命令型 | 0.22 MB | 2026-11-15 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip) |
 | `scan`（条码识别） | 0.1.0 | 命令型 | 0.76 MB | 2026-10-31 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip) |
-| `levels`（色阶分析） | 0.2.0 | 命令型 | 0.13 MB | 2026-11-14 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/levels_0.2.0/levels_0.2.0.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/levels_0.2.0/levels_0.2.0.zip) |
-| `channels`（通道调色） | 0.1.2 | 编辑型 | 0.10 MB | 2026-11-07 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/channels_0.1.2/channels_0.1.2.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/channels_0.1.2/channels_0.1.2.zip) |
 | `ocr`（OCR 文字识别） | 0.1.0 | 命令型 | 20.09 MB | 2026-11-11 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip) |
 
 表中数字与地址以 [`plugins.json`](plugins.json) 为真源（大小按 1 MB = 1024² B 换算），
 由 `python tools/check_docs.py` 对账。发布与上架步骤见 [`docs/releasing.md`](docs/releasing.md)。
 
-## 整合与精简（规划）
+## 整合与精简（已执行，0.1.0）
 
-同一类功能只保留一个入口，不允许「合并了但旧插件还在发版」的重复：
+同一类功能只保留一个入口：`levels`（色阶）、`channels`（调色）已合并为
+**`analyze`** 一个插件包、两个命令（manifest schema 2）；`checkup`（图片体检）停编。
 
-- 计划把 `checkup`（体检）、`levels`（色阶）、`channels`（调色）合并为 **`analyze`** 一个插件包、三个命令。
-- 合并完成后，旧三枚插件从根构建的插件列表与 `plugins.json` **移除**（目录可删除，或保留源码但不再编译），
-  并在本表与对应 `plugins/<id>/HISTORY.md` 顶部写明「已被 `analyze` 取代，不再编译 / 发布」。
-- 已经发出的旧 ZIP 与 release 链接保持原样（不删历史资产）；新用户只看到 `analyze`。
-- 功能删减同样走这条：不用的插件从构建列表拿掉，并在这里留一行说明。
-- 判据：**发布表里不允许长期并存两个做同一件事的入口**。
+- `analyze` 的源码仍按命令留在 `plugins/levels/`、`plugins/channels/`，由
+  `plugins/analyze/build.ps1` 构建；`checkup` 源码保留但不再构建或发布；
+- 本表与 `plugins.json` 只列 `analyze`，旧 ZIP 与 release 链接保持原样（不删历史资产）；
+- 旧插件的 `HISTORY.md` 顶端已标「已被 analyze 取代 / 停编」；
+- 判据：**发布表里不允许长期并存两个做同一件事的入口**。以后删功能也走这条。
 
 ## 仓库结构
 

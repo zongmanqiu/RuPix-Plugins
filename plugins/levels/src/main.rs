@@ -93,53 +93,26 @@ fn build_response(request: &Value, want_image: bool) -> Value {
                 "format": "png", "base64": b64
             }));
         }
-        outputs.push(json!({
-            "type": "table", "title": "摘要",
-            "rows": summary_rows(&h)
-        }));
-        // 报告也走两列表格：左列行头、右列内容，长内容在右列范围内换行；
-        // 纯文本（v1）仍由 report_with 拼。
-        let report: Vec<[String; 2]> = h
-            .report_rows(want_image, input_of(request))
+        // 2026-11-14 用户口径：不要注释性文字，只给数字属性。
+        // 一张「统计」表足够；不再另出摘要表，也不再有读法 / 图形 / 纵轴那几行。
+        let stats: Vec<[String; 2]> = h
+            .report_rows(input_of(request))
             .into_iter()
             .map(|(k, v)| [k.to_string(), v])
             .collect();
         outputs.push(json!({
-            "type": "table", "title": "报告", "rows": report
+            "type": "table", "title": "统计", "rows": stats
         }));
         return json!({"protocol":2,"ok":true,"outputs":outputs});
     }
     // 协议 v1 旧宿主：保留原文本 + open_image 行为。
-    let report = h.report_with(want_image, input_of(request));
+    let report = h.report_with(input_of(request));
     let mut resp = json!({"protocol":1,"ok":true,"text":report});
     if want_image {
         let (ext, b64) = chart_payload(&h);
         resp["open_image"] = json!({"ext": ext, "base64": b64});
     }
     resp
-}
-
-/// 面板摘要表：只放最常看的几个数，完整解释仍归下面的文本报告。
-fn summary_rows(h: &Histogram) -> Vec<[String; 2]> {
-    let pct = |n: u64| {
-        if h.counted == 0 {
-            "0.0%".to_string()
-        } else {
-            format!("{:.1}%", n as f64 * 100.0 / h.counted as f64)
-        }
-    };
-    let mean = |ch| format!("{:.0}", h.mean(ch));
-    let peak = h.peak_bin(hist::CH_L);
-    vec![
-        ["均值".into(), mean(hist::CH_L)],
-        ["中位箱".into(), h.median_bin(hist::CH_L).to_string()],
-        ["峰值箱".into(), peak.to_string()],
-        ["暗部溢出".into(), pct(h.luma_range(0, 5))],
-        ["高光溢出".into(), pct(h.luma_range(250, 255))],
-        ["R 均值".into(), mean(hist::CH_R)],
-        ["G 均值".into(), mean(hist::CH_G)],
-        ["B 均值".into(), mean(hist::CH_B)],
-    ]
 }
 
 /// 这份像素的来路：宿主在请求里给 `source` 与 `sample_step`。

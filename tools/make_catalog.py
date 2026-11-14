@@ -95,15 +95,34 @@ def third_party_notices(plugin_dir: Path) -> str | None:
     what actually got linked.
     """
     manifest = plugin_dir / "Cargo.toml"
-    if not manifest.is_file():
+    manifests: list[Path] = []
+    if manifest.is_file():
+        manifests = [manifest]
+    else:
+        # schema 2 bundle：包本身没有 Cargo.toml，依赖在各命令的源码子目录里。
+        mf = plugin_dir / "manifest.json"
+        if mf.is_file():
+            try:
+                meta = json.loads(mf.read_text(encoding="utf-8-sig"))
+            except Exception:
+                meta = {}
+            if meta.get("schema") == 2:
+                repo = plugin_dir.parent
+                for cmd in meta.get("commands", []):
+                    cid = cmd.get("id")
+                    sub = repo / str(cid) / "Cargo.toml"
+                    if sub.is_file():
+                        manifests.append(sub)
+    if not manifests:
         return None
-    data = cargo_metadata(manifest)
     rows: dict[tuple[str, str], str] = {}
-    for record in data.get("packages", []):
-        if record.get("source") is None:
-            continue  # 本仓自写的 crate（插件自己），不是第三方
-        expr = record.get("license") or record.get("license_file") or "(none)"
-        rows[(record["name"], record["version"])] = expr
+    for manifest in manifests:
+        data = cargo_metadata(manifest)
+        for record in data.get("packages", []):
+            if record.get("source") is None:
+                continue  # 本仓自写的 crate（插件自己），不是第三方
+            expr = record.get("license") or record.get("license_file") or "(none)"
+            rows[(record["name"], record["version"])] = expr
     pid = plugin_dir.name
     lines = [
         f"# Third-party notices for `{pid}`",
@@ -192,7 +211,11 @@ def main() -> int:
     STAGE.mkdir(parents=True, exist_ok=True)
     exe7z = seven_zip()
     entries = []
+    # 已并入 analyze 的源码目录：保留源码供 analyze 构建，但不再作为独立插件发布。
+    source_only = {"checkup", "levels", "channels"}
     for src in sorted(p for p in PLUGINS.iterdir() if p.is_dir()):
+        if src.name in source_only:
+            continue
         manifest = src / "manifest.json"
         if not manifest.is_file():
             continue
@@ -231,13 +254,25 @@ def main() -> int:
         # 逐包许可表：静态链接进 exe 的第三方 crate，许可识别要随作品一起到用户手里。
         notices = third_party_notices(src)
         if notices is None:
-            print(f"  note: {pid} 没有 Cargo.toml（纯资源插件）⇒ 不带逐包许可表")
+            print(f"  note: {pid} 没有 Cargo.toml（纯资源插件）=> 不带逐包许可表")
         else:
             (stage / "THIRD-PARTY-NOTICES.md").write_text(
                 notices, encoding="utf-8", newline="\n")
         pack_zip(out_zip, stage, exe7z)
         data = out_zip.read_bytes()
         tag = f"{pid}_{ver}"
+        # schema 2：一个包多个命令，清单里的能力取并集、kind 取第一条命令（展示用）。
+        commands = meta.get("commands") or []
+        if commands:
+            caps: list[str] = []
+            for cmd in commands:
+                for c in cmd.get("capabilities", []):
+                    if c not in caps:
+                        caps.append(c)
+            kind = commands[0].get("kind", "command")
+        else:
+            caps = meta.get("capabilities", [])
+            kind = meta.get("kind", "command")
         entries.append(
             {
                 "id": pid,
@@ -245,9 +280,9 @@ def main() -> int:
                 "version": ver,
                 "protocol": meta.get("protocol", 1),
                 "min_host": meta.get("min_host", ""),
-                "kind": meta.get("kind", "command"),
+                "kind": kind,
                 "description": meta.get("description", ""),
-                "capabilities": meta.get("capabilities", []),
+                "capabilities": caps,
                 "released": meta.get("released", ""),
                 "author": meta.get("author", "RuPix"),
                 "license": meta.get("license", "MIT"),

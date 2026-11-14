@@ -59,8 +59,9 @@ def check_manifest(path: Path, dir_name: str, seen: set[str], errors: list[str])
             return None
         return v
 
-    if data.get("schema") != 1:
-        fail(errors, path, "schema must be 1")
+    schema = data.get("schema")
+    if schema not in (1, 2):
+        fail(errors, path, "schema must be 1 or 2")
     # 宿主支持的协议区间（与宿主 core/ext.rs 的 MIN..=MAX 对齐；只增不改，下界永不抬）。
     protocol_min, protocol_max = 1, 2
     protocol = data.get("protocol")
@@ -82,6 +83,46 @@ def check_manifest(path: Path, dir_name: str, seen: set[str], errors: list[str])
         v = req_str(key)
         if v and not VER_RE.match(v):
             fail(errors, path, f"{key} must be dotted numeric version")
+
+    # schema 2：一个包多个命令。每个命令的 kind/entry/capabilities/settings 基本形状
+    # 在这里校验；preview/presets 的完整校验由宿主安装时担当（它与插件同仓解析器）。
+    if schema == 2:
+        commands = data.get("commands")
+        if not isinstance(commands, list) or not commands:
+            fail(errors, path, "schema=2 requires a non-empty commands array")
+            return
+        seen_cmds: set[str] = set()
+        for i, cmd in enumerate(commands):
+            if not isinstance(cmd, dict):
+                fail(errors, path, f"commands[{i}] must be an object")
+                continue
+            cid = cmd.get("id")
+            if not isinstance(cid, str) or not ID_RE.match(cid):
+                fail(errors, path, f"commands[{i}].id invalid")
+            elif cid in seen_cmds:
+                fail(errors, path, f"commands[{i}].id duplicate {cid!r}")
+            else:
+                seen_cmds.add(cid)
+            if not isinstance(cmd.get("name"), str) or not cmd.get("name"):
+                fail(errors, path, f"commands[{i}].name missing")
+            ckind = cmd.get("kind")
+            if ckind not in KINDS:
+                fail(errors, path, f"commands[{i}].kind invalid {ckind!r}")
+            centry = cmd.get("entry")
+            if not isinstance(centry, str) or not centry:
+                fail(errors, path, f"commands[{i}].entry missing")
+            elif ".." in centry.replace("\\", "/").split("/"):
+                fail(errors, path, f"commands[{i}].entry must not contain ..")
+            elif ckind in ("command", "editor") and not centry.lower().endswith(".exe"):
+                fail(errors, path, f"commands[{i}].entry must be .exe")
+            ccaps = cmd.get("capabilities", [])
+            if not isinstance(ccaps, list) or any(not isinstance(c, str) for c in ccaps):
+                fail(errors, path, f"commands[{i}].capabilities must be a string array")
+            else:
+                unknown = sorted(set(ccaps) - CAPS)
+                if unknown:
+                    fail(errors, path, f"commands[{i}] unknown capabilities: {', '.join(unknown)}")
+        return
 
     kind = req_str("kind")
     if kind and kind not in KINDS:

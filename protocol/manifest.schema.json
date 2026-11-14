@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.invalid/rupix/plugin-manifest-v1.json",
-  "title": "RuPix plugin manifest (schema 1)",
+  "title": "RuPix plugin manifest (schema 1/2)",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -11,12 +11,10 @@
     "version",
     "protocol",
     "min_host",
-    "kind",
-    "entry",
     "platforms"
   ],
   "properties": {
-    "schema": { "const": 1 },
+    "schema": { "enum": [1, 2] },
     "id": {
       "type": "string",
       "minLength": 3,
@@ -28,6 +26,30 @@
     "protocol": { "type": "integer", "minimum": 1, "maximum": 2 },
     "min_host": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*$" },
     "kind": { "enum": ["command", "editor", "panel"] },
+    "commands": {
+      "type": "array",
+      "minItems": 1,
+      "description": "schema 2：一个包多个命令。每个命令的字段与 schema 1 顶层同名字段同义（id/name/kind/entry/args/capabilities/settings/timeout_ms/hotkey/settings_ui/run_ui/preview/presets），命令 id 在包内唯一。",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind", "entry"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "name": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["command", "editor", "panel"] },
+          "entry": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?![A-Za-z]:)(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\\\.\\\\.\\\\).*$"
+          }
+        }
+      }
+    },
     "entry": {
       "type": "string",
       "minLength": 1,

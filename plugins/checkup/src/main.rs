@@ -29,7 +29,7 @@ fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
     let pipe = arg_value(&args, "--rupix-pipe").ok_or("missing --rupix-pipe")?;
     let protocol = arg_value(&args, "--rupix-protocol").unwrap_or("1");
-    if protocol != "1" {
+    if protocol != "1" && protocol != "2" {
         return Err(format!("unsupported protocol {protocol}"));
     }
     let (want_colors, palette_arg_ok) = palette_choice(&args);

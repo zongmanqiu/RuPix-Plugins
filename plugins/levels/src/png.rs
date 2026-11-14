@@ -83,20 +83,6 @@ impl Canvas {
         }
     }
 
-    /// 叠加而非覆盖：四条曲线画在同一块画布上，后画的不能把先画的抹掉。
-    /// `f` 是 0..=255 的强度，三通道各自限幅相加。
-    fn add(&mut self, x: i32, y: i32, c: [u8; 4], f: u8) {
-        let d = self.get(x, y);
-        let mix = |base: u8, src: u8| -> u8 {
-            (base as u16 + (src as u16 * f as u16 / 255)).min(255) as u8
-        };
-        self.set(
-            x,
-            y,
-            [mix(d[0], c[0]), mix(d[1], c[1]), mix(d[2], c[2]), 255],
-        );
-    }
-
     fn text(&mut self, x: i32, y: i32, s: &str, c: [u8; 4]) {
         let mut cx = x;
         for ch in s.chars() {
