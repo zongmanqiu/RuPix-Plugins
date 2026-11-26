@@ -45,7 +45,7 @@
           "entry": {
             "type": "string",
             "minLength": 1,
-            "pattern": "^(?![A-Za-z]:)(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\\\.\\\\.\\\\).*$"
+            "pattern": "^(?![A-Za-z]:)(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\).*$"
           }
         }
       }
@@ -53,7 +53,13 @@
     "entry": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^(?![A-Za-z]:)(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\\\.\\.\\\\).*$"
+      "pattern": "^(?![A-Za-z]:)(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\).*$"
+    },
+    "modes": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "m351 十五轮：适用模式声明（可选，缺省 = 所有模式可用）。single = 单页看图；continuous = 连续阅读。声明 [\"single\"] 的插件在连续阅读模式下右键菜单置灰、热键不启动。",
+      "items": { "enum": ["single", "continuous"] }
     },
     "args": {
       "type": "array",
