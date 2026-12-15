@@ -33,12 +33,14 @@
      所以这一步从"必须同步清单"降级成"记得重传资产"——见 [`pitfalls.md`](pitfalls.md) P9）。
 5. **复核**：宿主「插件 → 可下载」卡应看到新版本并可「升级」。
 
-★ **发布 ZIP 一律由 7-Zip 生成**（2026-11-04 起）：上面第 3 步的 `make_catalog.py` 调
+★ **发布 ZIP 一律由 7-Zip 生成**（2026-11-04 起；★ 2026-12-15 m203 方案 C 改 LZMA）：上面第 3 步的 `make_catalog.py` 调
 7-Zip 命令行（`7z` / `7za` / `7zz`，PATH 里找不到时可用 `RUPIX_7Z` 指到可执行文件），
-参数是 `a -tzip -mx=9 -mtm=off -mta=off -mtc=off`。产物仍是**标准 ZIP / Deflate**、文件名
-仍是 `<id>_<version>.zip`，不是 `.7z`，宿主解压链路一字未改。换工具只为压缩率：同样一份
-内容，最高级 Deflate 实测比原先默认级别小约 4%（851 KB DLL：7-Zip 371,876 B，Python 默认
-387,583 B）。找不到 7-Zip 时脚本**报错退出，不静默回退**；前置依赖见
+参数是 `a -tzip -mm=LZMA -mx=5 -mtm=off -mta=off -mtc=off`。产物仍是**标准 ZIP**（容器
+`.zip`、方法号 14 = LZMA）、文件名仍是 `<id>_<version>.zip`，不是 `.7z`；宿主解压链路
+只多开一个纯 Rust `lzma` feature（`zip` crate → `lzma-rust2`，exe +30,208 B），互操作经
+宿主探针逐字节验证。换 LZMA 的理由：同样一份内容比 max Deflate 实测小约 26.5%
+（m203 八档实测；单枚 851 KB DLL：Deflate 371,876 B → LZMA 311,697 B）。找不到 7-Zip 时
+脚本**报错退出，不静默回退**；前置依赖见
 [`building.md`](building.md)。
 
 ★ **打包仍是确定性的**：`pack_zip()` 在打包前把暂存目录（含目录自身）的 mtime 压到
