@@ -3,6 +3,12 @@
 > 只记这枚插件**对外可见**的变化：命令、manifest 的能力与设置项、随包文件。
 > 标题版本 = `manifest.json` 的 `version`，日期 = `plugins.json` 的 `released`。
 
+## 0.1.1 — 2026-12-16 — protocol 2
+
+- **首发上架**：`levels.exe` / `channels.exe` 重新链接，随包由 max Deflate 改 **LZMA**
+  （标准 ZIP、方法号 14）。manifest 的 0.1.1 定稿于 2026-11-15，但资产此前从未上传，
+  实际首发日 = 2026-12-16（`released` 按此修正）；版本号不变（首次上架，无旧内容可换）。
+
 ## 0.1.1 — 2026-11-15 — protocol 2
 
 - **levels**：面板输出不再有「摘要 + 报告」两张表和说明性行（读法 / 纵轴 / 图形 /

@@ -9,7 +9,7 @@
   "description": "一个包两种分析：色阶分析（R/G/B/亮度直方图，输出到信息面板）、通道调色（编辑型，六条滑块 + 暗部补偿，实时预览）。两个命令各自有设置与快捷键。",
   "author": "RuPix",
   "license": "MIT",
-  "released": "2026-11-15",
+  "released": "2026-12-16",
   "commands": [
     {
       "id": "levels",

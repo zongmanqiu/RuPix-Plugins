@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "scan",
   "name": "条码识别",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "protocol": 1,
   "min_host": "0.1.0",
   "kind": "command",
@@ -17,5 +17,5 @@
   "description": "识别当前图片里的条码与二维码（一维码 / QR / DataMatrix / Aztec / PDF417），逐条列出内容与载荷类型；默认只列出，勾上设置里的「解码后直接打开网址 / 图片」才打开（网址交系统浏览器，图片由宿主开新窗显示）",
   "author": "RuPix",
   "license": "MIT",
-  "released": "2026-10-31"
+  "released": "2026-12-16"
 }

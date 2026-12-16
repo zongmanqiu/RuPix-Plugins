@@ -11,6 +11,11 @@
    写这一版对外变了什么（发 release 时那段说明就从这里抄）。漏加、标题格式不对、
    首条三字段与 manifest 不符、或 `README.md` / `HISTORY.md` / `LICENSE` 少一份，
    都由 [`check_docs.py`](testing.md) 第 5 查判红（开发指南 §一 第 3/4 步）。
+   ★ **"换内容"的判定看产物字节，不看源码 diff**（2026-12-16 检查轮 2 教训）：重编 exe、
+   换压缩算法（Deflate→LZMA）、重打 ZIP 都算换内容——源码即使一行没动，产物字节变了就
+   **必须升版本 + 改 `released` 日期 + 补 HISTORY + 同步 README 门面表与清单**，不许把新产物
+   覆盖到老版本号的 tag/release 上。首发资产（此前从未上传）版本不变，但 `released` 必须是
+   实际上架日，不能是 manifest 定稿日。
 2. **构建**：根 `build.ps1` 全绿（四条门禁 + 各插件单测）。
 3. **产出**：`../.build/docs/<id>_<ver>.zip` 与 `plugins.json`（两份清单会同时更新：
    `.build/docs/` 里给宿主用，仓根那份入库给源码读者看）。ZIP 内除 `manifest.json` + 入口外，

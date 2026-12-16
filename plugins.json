@@ -15,18 +15,18 @@
       "ui.panel",
       "image.write"
     ],
-    "released": "2026-11-15",
+    "released": "2026-12-16",
     "author": "RuPix",
     "license": "MIT",
     "file": "analyze_0.1.1.zip",
-    "size": 209292,
+    "size": 207916,
     "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip",
     "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip"
   },
   {
     "id": "ocr",
     "name": "OCR 文字识别",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "protocol": 1,
     "min_host": "0.1.0",
     "kind": "command",
@@ -39,18 +39,18 @@
       "process.spawn",
       "file.write"
     ],
-    "released": "2026-11-11",
+    "released": "2026-12-16",
     "author": "RuPix",
     "license": "MIT",
-    "file": "ocr_0.1.0.zip",
-    "size": 19398931,
-    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip",
-    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip"
+    "file": "ocr_0.1.1.zip",
+    "size": 19396756,
+    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/ocr_0.1.1/ocr_0.1.1.zip",
+    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/ocr_0.1.1/ocr_0.1.1.zip"
   },
   {
     "id": "scan",
     "name": "条码识别",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "protocol": 1,
     "min_host": "0.1.0",
     "kind": "command",
@@ -62,12 +62,12 @@
       "open.url",
       "open.file"
     ],
-    "released": "2026-10-31",
+    "released": "2026-12-16",
     "author": "RuPix",
     "license": "MIT",
-    "file": "scan_0.1.0.zip",
-    "size": 663871,
-    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip",
-    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip"
+    "file": "scan_0.1.1.zip",
+    "size": 664131,
+    "gitee": "https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/scan_0.1.1/scan_0.1.1.zip",
+    "github": "https://github.com/zongmanqiu/RuPix-Plugins/releases/download/scan_0.1.1/scan_0.1.1.zip"
   }
 ]
