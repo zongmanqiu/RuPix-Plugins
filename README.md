@@ -14,9 +14,9 @@
 
 | 插件 | 版本 | 形态 | ZIP 大小 | 发行日期 | Gitee | GitHub |
 |---|---:|---:|---:|---:|---|---|
-| `analyze`（图片分析） | 0.1.1 | 命令型 | 0.22 MB | 2026-11-15 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip) |
-| `scan`（条码识别） | 0.1.0 | 命令型 | 0.76 MB | 2026-10-31 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip) |
-| `ocr`（OCR 文字识别） | 0.1.0 | 命令型 | 20.09 MB | 2026-11-11 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip) |
+| `analyze`（图片分析） | 0.1.1 | 命令型 | 0.20 MB | 2026-11-15 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/analyze_0.1.1/analyze_0.1.1.zip) |
+| `scan`（条码识别） | 0.1.0 | 命令型 | 0.63 MB | 2026-10-31 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/scan_0.1.0/scan_0.1.0.zip) |
+| `ocr`（OCR 文字识别） | 0.1.0 | 命令型 | 18.50 MB | 2026-11-11 | [下载](https://gitee.com/qiuzongman/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip) | [下载](https://github.com/zongmanqiu/RuPix-Plugins/releases/download/ocr_0.1.0/ocr_0.1.0.zip) |
 
 表中数字与地址以 [`plugins.json`](plugins.json) 为真源（大小按 1 MB = 1024² B 换算），
 由 `python tools/check_docs.py` 对账。发布与上架步骤见 [`docs/releasing.md`](docs/releasing.md)。
