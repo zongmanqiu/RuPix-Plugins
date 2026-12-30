@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "sdk-template-panel",
+  "name": "SDK 面板模板",
+  "version": "0.1.0",
+  "protocol": 2,
+  "min_host": "0.6.2",
+  "kind": "panel",
+  "entry": "sdk-template-panel.exe",
+  "capabilities": ["image.read", "ui.panel"],
+  "platforms": ["windows-x64"],
+  "description": "常驻面板作者参考：声明 current_image/close 订阅与 text/table 视图模型；宿主面板运行时尚未接通。",
+  "author": "RuPix contributors",
+  "license": "MIT",
+  "released": "2026-12-22",
+  "actions": [
+    {
+      "id": "sdk-template-panel.summary",
+      "version": 1,
+      "title": "面板摘要",
+      "description": "未来 session/panel 声明；当前宿主只解析、明确拒绝执行 session。",
+      "mode": "session",
+      "params": [],
+      "inputs": [
+        { "name": "image", "type": "image.rgba8", "required": false, "max_pixels": 8000000 }
+      ],
+      "outputs": [
+        { "type": "text", "required": true },
+        { "type": "table", "required": false }
+      ]
+    }
+  ]
+}

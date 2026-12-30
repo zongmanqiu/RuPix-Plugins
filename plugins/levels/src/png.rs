@@ -33,9 +33,9 @@ const BG: [u8; 4] = [20, 23, 29, 255];
 const GRID: [u8; 4] = [58, 64, 74, 255];
 const INK: [u8; 4] = [200, 208, 220, 255];
 const COLORS: [[u8; 4]; 4] = [
-    [235, 70, 70, 255],  // R
-    [70, 205, 95, 255],  // G
-    [80, 130, 240, 255], // B
+    [235, 70, 70, 255],   // R
+    [70, 205, 95, 255],   // G
+    [80, 130, 240, 255],  // B
     [235, 235, 235, 255], // 亮度
 ];
 
@@ -62,17 +62,13 @@ impl Canvas {
         self.px[o..o + 4].copy_from_slice(&c);
     }
 
+    #[cfg(test)]
     fn get(&self, x: i32, y: i32) -> [u8; 4] {
         if x < 0 || y < 0 || x >= self.w as i32 || y >= self.h as i32 {
             return BG;
         }
         let o = (y as usize * self.w + x as usize) * 4;
-        [
-            self.px[o],
-            self.px[o + 1],
-            self.px[o + 2],
-            self.px[o + 3],
-        ]
+        [self.px[o], self.px[o + 1], self.px[o + 2], self.px[o + 3]]
     }
 
     fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: [u8; 4]) {
@@ -333,7 +329,7 @@ pub fn encode_png(c: &Canvas) -> Vec<u8> {
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 pub fn base64(data: &[u8]) -> String {
-    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for triple in data.chunks(3) {
         let b0 = triple[0] as u32;
         let b1 = triple.get(1).copied().unwrap_or(0) as u32;
@@ -421,11 +417,7 @@ mod tests {
             let len = u32::from_be_bytes(png[pos..pos + 4].try_into().unwrap()) as usize;
             let tag = &png[pos + 4..pos + 8];
             let body = &png[pos + 4..pos + 8 + len];
-            let want = u32::from_be_bytes(
-                png[pos + 8 + len..pos + 12 + len]
-                    .try_into()
-                    .unwrap(),
-            );
+            let want = u32::from_be_bytes(png[pos + 8 + len..pos + 12 + len].try_into().unwrap());
             assert_eq!(crc32(body), want, "chunk {:?} 的 CRC 不对", tag);
             tags.push(tag.to_vec());
             if tag == b"IDAT" {
@@ -434,7 +426,10 @@ mod tests {
             pos += 12 + len;
         }
         assert_eq!(pos, png.len());
-        assert_eq!(tags, vec![b"IHDR".to_vec(), b"IDAT".to_vec(), b"IEND".to_vec()]);
+        assert_eq!(
+            tags,
+            vec![b"IHDR".to_vec(), b"IDAT".to_vec(), b"IEND".to_vec()]
+        );
         let ihdr = &png[16..16 + 13];
         assert_eq!(u32::from_be_bytes(ihdr[0..4].try_into().unwrap()), W as u32);
         assert_eq!(u32::from_be_bytes(ihdr[4..8].try_into().unwrap()), H as u32);
@@ -457,7 +452,10 @@ mod tests {
         let c = draw_chart(&hist_of(&[[0, 0, 0, 255]; 4], 2, 2));
         // 四条曲线在左端点都满格且彼此重叠；L 最后画 ⇒ 该像素是白色。
         let left = c.get(X0, Y0 + 1);
-        assert_eq!(left, COLORS[CH_L], "左端四线重叠，最终应是 L 的白：{left:?}");
+        assert_eq!(
+            left, COLORS[CH_L],
+            "左端四线重叠，最终应是 L 的白：{left:?}"
+        );
         // 右缘没有数据（网格线只在等分列上），是干净的背景——顺带证明没上面积色。
         let right = c.get(X1 - 3, Y0 + 6);
         assert_eq!(right, BG, "右缘该是空的：{right:?}");
@@ -501,13 +499,7 @@ mod tests {
         assert_eq!(h.global_peak(), 4);
         assert_eq!(
             axis_labels(&h),
-            [
-                "0.00%",
-                "25.00%",
-                "50.00%",
-                "75.00%",
-                "100.00%"
-            ]
+            ["0.00%", "25.00%", "50.00%", "75.00%", "100.00%"]
         );
     }
 
@@ -517,7 +509,11 @@ mod tests {
         // 底边框线：x=330 既不是五条竖网格线（40/175/310/445/580），也没有任何
         // 曲线数据（纯红夹具的数据只在 0 / 76 / 255 箱附近），所以这一格只可能是
         // 基线本身。旧版水平网格从 k=1 起画 ⇒ 这里是背景色，框缺底边。
-        assert_eq!(c.get(330, Y1), GRID, "绘图区底边该有横线，与上/左/右合成闭合框");
+        assert_eq!(
+            c.get(330, Y1),
+            GRID,
+            "绘图区底边该有横线，与上/左/右合成闭合框"
+        );
         // 基线标签：右侧标签区必须精确印着 0.00%，而不是留空或被别的字占掉。
         let mut expect = Canvas::new();
         expect.text(584, Y1 - 14, "0.00%", INK);

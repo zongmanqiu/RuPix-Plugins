@@ -5,7 +5,7 @@
 Five questions, all mechanical (no semantic guessing):
 
 1. Every relative markdown link in the tracked docs points at a file that exists.
-2. Every `.md` in the repo root / docs/ has a row in DOCS_MANIFEST.md.
+2. Every `.md` in the repo root / docs/ / protocol/ / sdk/ (including templates) has a row in DOCS_MANIFEST.md.
 3. No absolute local path (drive letter or /home/…) leaked into a doc.
 4. The README "发布插件" table matches plugins.json row for row (id set, version,
    kind, size shown in MB, release date, both mirror download URLs). The catalog
@@ -61,10 +61,18 @@ def fmt_size_mb(size: object) -> str:
 
 
 def tracked_docs() -> list[Path]:
+    # 插件自己的 README/HISTORY 随包发布、格式自由，不在本门禁范围；
+    # SDK（含模板）、protocol/ 与 docs/ 都是仓内长期文档，逐份受链接/登记/本机路径三查。
     out = [p for p in ROOT.glob("*.md")]
-    if DOCS.is_dir():
-        out.extend(sorted(DOCS.glob("*.md")))
-    return [p for p in out if p.name != "DOCS_MANIFEST.md"]
+    for sub in ("docs", "protocol", "sdk"):
+        base = ROOT / sub
+        if base.is_dir():
+            out.extend(sorted(base.rglob("*.md")))
+    return [
+        p for p in out
+        if p.name != "DOCS_MANIFEST.md"
+        and not p.relative_to(ROOT).as_posix().startswith("plugins/")
+    ]
 
 
 def label(doc: Path) -> str:
@@ -266,6 +274,28 @@ def check_plugin_docs(plugins_dir: Path) -> list[str]:
     return bad
 
 
+def check_ps1_ascii(root: Path = ROOT) -> list[str]:
+    """本仓 .ps1 一律纯 ASCII（AGENTS.md §五；PowerShell 5.1 按 ANSI 读无 BOM 脚本）。"""
+    scripts = sorted(root.rglob("*.ps1"))
+    scripts = [p for p in scripts if "target" not in p.parts and ".temp" not in p.parts]
+    if not scripts:
+        return ["一个 .ps1 都没找到（ASCII 检查失明）"]
+    out: list[str] = []
+    for p in scripts:
+        try:
+            raw = p.read_bytes()
+        except OSError as e:
+            out.append(f"{p.relative_to(root).as_posix()}: 读不出：{e}")
+            continue
+        bad = [(i + 1, b) for i, b in enumerate(raw) if b >= 128]
+        if bad:
+            line, byte = bad[0]
+            out.append(
+                f"{p.relative_to(root).as_posix()}:{line}: 非 ASCII 字节 0x{byte:02x}（.ps1 必须纯 ASCII）"
+            )
+    return out
+
+
 def run(docs: list[Path]) -> list[str]:
     return (
         check_links(docs)
@@ -273,11 +303,13 @@ def run(docs: list[Path]) -> list[str]:
         + check_local_paths(docs)
         + check_release_table(ROOT / "README.md", ROOT / "plugins.json")
         + check_plugin_docs(ROOT / "plugins")
+        + check_ps1_ascii(ROOT)
     )
 
 
 def selftest() -> int:
     """失败臂自证：五条检查各自抓得到假样本；本仓现状必须扫得到货。"""
+    global ROOT, DOCS
     import tempfile
 
     cases: list[tuple[str, bool]] = []
@@ -360,6 +392,35 @@ def selftest() -> int:
         cases.append(("清单 size 非整数要判红不失明", len(check_release_table(rm, cat)) == 1))
 
     cases.append(("本仓现状要扫得到货", len(tracked_docs()) >= 5))
+    cases.append((
+        "本仓覆盖 sdk/protocol/templates 文档",
+        {"protocol/local-development-guide.md", "sdk/README.md",
+         "sdk/templates/rust-command/README.md"}.issubset(
+            {p.relative_to(ROOT).as_posix() for p in tracked_docs()}
+        ),
+    ))
+    old_root, old_docs = ROOT, DOCS
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            ROOT = Path(td)
+            DOCS = ROOT / "docs"
+            (ROOT / "DOCS_MANIFEST.md").write_text("nothing", encoding="utf-8")
+            tmpl = ROOT / "sdk" / "templates" / "rust-command" / "README.md"
+            tmpl.parent.mkdir(parents=True)
+            tmpl.write_text("模板文档", encoding="utf-8")
+            cases.append((
+                "模板文档纳入 tracked_docs",
+                {p.relative_to(ROOT).as_posix() for p in tracked_docs()}
+                == {"sdk/templates/rust-command/README.md"},
+            ))
+            cases.append(("未登记的模板文档要报", len(check_registered(tracked_docs())) == 1))
+            (ROOT / "DOCS_MANIFEST.md").write_text(
+                "| 文件 |\n| `sdk/templates/rust-command/README.md` |\n", encoding="utf-8"
+            )
+            cases.append(("登记后的模板文档不误报", check_registered(tracked_docs()) == []))
+    finally:
+        ROOT, DOCS = old_root, old_docs
+
     live = check_release_table(ROOT / "README.md", ROOT / "plugins.json")
     cases.append(("本仓 README 表现状无违规", live == []))
     cases.append(("本仓 README 表收得到行", len(release_rows(ROOT / "README.md")) >= 1))
@@ -410,6 +471,13 @@ def selftest() -> int:
         empty.mkdir()
         cases.append(("扫不到插件 = 失明要报", len(check_plugin_docs(empty)) == 1))
     cases.append(("本仓插件目录现状无违规", check_plugin_docs(ROOT / "plugins") == []))
+    with tempfile.TemporaryDirectory() as td8:
+        ps = Path(td8) / "a.ps1"
+        ps.write_bytes(b"# ascii only\n")
+        cases.append(("纯 ASCII .ps1 通过", check_ps1_ascii(Path(td8)) == []))
+        ps.write_bytes("# 中文注释\n".encode("utf-8"))
+        cases.append(("非 ASCII .ps1 要报", len(check_ps1_ascii(Path(td8))) == 1))
+    cases.append(("本仓 .ps1 现状全 ASCII", check_ps1_ascii(ROOT) == []))
 
     failed = [n for n, ok in cases if not ok]
     for n, ok in cases:

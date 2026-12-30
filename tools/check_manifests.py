@@ -12,6 +12,11 @@ import re
 import sys
 from pathlib import Path
 
+try:
+    import tomllib
+except ImportError:  # Python < 3.11 fallback: read only the [package] version line
+    tomllib = None
+
 ROOT = Path(__file__).resolve().parent.parent
 PLUGINS = ROOT / "plugins"
 
@@ -40,6 +45,130 @@ KINDS = {"command", "editor", "panel"}
 
 def fail(errors: list[str], path: Path, msg: str) -> None:
     errors.append(f"{path.relative_to(ROOT).as_posix()}: {msg}")
+
+
+def check_preview_presets(
+    data: dict, path: Path, errors: list[str], prefix: str = ""
+) -> None:
+    settings = data.get("settings", [])
+    key_map = {}
+    if isinstance(settings, list):
+        key_map = {
+            it["key"]: it
+            for it in settings
+            if isinstance(it, dict) and isinstance(it.get("key"), str)
+        }
+    p = f"{prefix}preview"
+    # `preview` = declarative live preview (additive). Its keys must point at
+    # slider-backed int settings: the host reads 0..1 slider signals, not text.
+    if "preview" in data:
+        prev = data["preview"]
+        if not isinstance(prev, dict):
+            fail(errors, path, f"{p} must be an object")
+        else:
+            if prev.get("op") != "channel-linear":
+                fail(errors, path, f"{p}.op must be channel-linear")
+            for field in ("gain", "bias"):
+                arr = prev.get(field)
+                if not isinstance(arr, list) or len(arr) != 3 or not all(
+                    isinstance(k, str) for k in arr
+                ):
+                    fail(errors, path, f"{p}.{field} must be exactly 3 key names")
+                    continue
+                for k in arr:
+                    it = key_map.get(k)
+                    if it is None:
+                        fail(errors, path, f"{p}.{field}: {k!r} is not in settings")
+                    elif it.get("type") != "int" or "min" not in it or "max" not in it:
+                        fail(errors, path, f"{p}.{field}: {k!r} must be an int with min/max")
+            # Optional seventh slider: the gamma tone curve key (additive, 0.1.2+).
+            gkey = prev.get("gamma")
+            if gkey is not None:
+                if not isinstance(gkey, str):
+                    fail(errors, path, f"{p}.gamma must be one key name")
+                else:
+                    it = key_map.get(gkey)
+                    if it is None:
+                        fail(errors, path, f"{p}.gamma: {gkey!r} is not in settings")
+                    elif it.get("type") != "int" or "min" not in it or "max" not in it:
+                        fail(errors, path, f"{p}.gamma: {gkey!r} must be an int with min/max")
+
+    # `presets` = declarative filter table (additive). The host writes the six
+    # slider values when a preset is chosen, so numbers must land inside the
+    # declared slider ranges and every name must exist in a choice setting.
+    if "presets" in data:
+        table = data["presets"]
+        if not isinstance(table, dict):
+            fail(errors, path, f"{prefix}presets must be an object")
+        else:
+            choice_values = None
+            if isinstance(settings, list):
+                for it in settings:
+                    if isinstance(it, dict) and it.get("type") == "choice":
+                        choice_values = it.get("choices")
+                        break
+            if not isinstance(choice_values, list):
+                fail(errors, path, f"{prefix}presets requires a choice setting")
+            else:
+                if len(table) >= len(choice_values):
+                    fail(
+                        errors,
+                        path,
+                        f"{prefix}presets must leave one choice value as the custom sentinel",
+                    )
+            prev = data.get("preview")
+            for name, body in table.items():
+                if isinstance(choice_values, list) and name not in choice_values:
+                    fail(errors, path, f"{prefix}presets: {name!r} is not in choice.choices")
+                if name == "custom":
+                    fail(errors, path, f"{prefix}presets: 'custom' is the sentinel, no numbers")
+                if not isinstance(body, dict):
+                    fail(errors, path, f"{prefix}presets.{name} must be an object")
+                    continue
+                for field in ("gain", "bias"):
+                    arr = body.get(field)
+                    if not isinstance(arr, list) or len(arr) != 3 or not all(
+                        isinstance(v, int) and not isinstance(v, bool) for v in arr
+                    ):
+                        fail(errors, path, f"{prefix}presets.{name}.{field} must be 3 integers")
+                        continue
+                    names = prev.get(field) if isinstance(prev, dict) else None
+                    for i, v in enumerate(arr):
+                        key = names[i] if isinstance(names, list) and len(names) == 3 else None
+                        it = key_map.get(key) if isinstance(key, str) else None
+                        if it is None:
+                            continue  # preview gate already owns this failure
+                        lo, hi = it.get("min"), it.get("max")
+                        if isinstance(lo, int) and isinstance(hi, int) and not (lo <= v <= hi):
+                            fail(
+                                errors,
+                                path,
+                                f"{prefix}presets.{name}.{field}[{i}]={v} outside {lo}..{hi}",
+                            )
+                # Optional gamma value: absent means the neutral 100 (identity).
+                # Host parse_presets rejects it unless preview.gamma declares a key.
+                gval = body.get("gamma")
+                if gval is not None:
+                    gkey = prev.get("gamma") if isinstance(prev, dict) else None
+                    if not isinstance(gkey, str):
+                        fail(
+                            errors,
+                            path,
+                            f"{prefix}presets.{name}.gamma requires {p}.gamma declaration",
+                        )
+                        continue
+                    if not isinstance(gval, int) or isinstance(gval, bool):
+                        fail(errors, path, f"{prefix}presets.{name}.gamma must be an integer")
+                        continue
+                    it = key_map.get(gkey)
+                    if it is not None:
+                        lo, hi = it.get("min"), it.get("max")
+                        if isinstance(lo, int) and isinstance(hi, int) and not (lo <= gval <= hi):
+                            fail(
+                                errors,
+                                path,
+                                f"{prefix}presets.{name}.gamma={gval} outside {lo}..{hi}",
+                            )
 
 
 def check_manifest(path: Path, dir_name: str, seen: set[str], errors: list[str]) -> None:
@@ -84,8 +213,36 @@ def check_manifest(path: Path, dir_name: str, seen: set[str], errors: list[str])
         if v and not VER_RE.match(v):
             fail(errors, path, f"{key} must be dotted numeric version")
 
-    # schema 2：一个包多个命令。每个命令的 kind/entry/capabilities/settings 基本形状
-    # 在这里校验；preview/presets 的完整校验由宿主安装时担当（它与插件同仓解析器）。
+    # 同目录有 Cargo.toml 时，包版本必须与自身 manifest.version 一致
+    # （避免 Cargo 元数据 / 崩溃符号模块版本 / 依赖审计报旧版本；F-08）。
+    cargo = path.parent / "Cargo.toml"
+    if cargo.is_file():
+        cargo_version = None
+        try:
+            if tomllib is not None:
+                parsed = tomllib.loads(cargo.read_text(encoding="utf-8"))
+                pkg = parsed.get("package")
+                if isinstance(pkg, dict):
+                    cargo_version = pkg.get("version")
+            else:
+                m = re.search(
+                    r"^\[package\]\s*\n(?:.*\n)*?^version\s*=\s*\"([^\"]+)\"",
+                    cargo.read_text(encoding="utf-8"),
+                    re.MULTILINE,
+                )
+                cargo_version = m.group(1) if m else None
+        except Exception as e:
+            fail(errors, cargo, f"TOML parse failed: {e}")
+        if cargo_version is not None and isinstance(data.get("version"), str):
+            if cargo_version != data["version"]:
+                fail(
+                    errors,
+                    cargo,
+                    f"package.version {cargo_version!r} != manifest.json version {data['version']!r}",
+                )
+
+    # schema 2：一个包多个命令。每个命令的字段与 schema 1 顶层同义，
+    # 包括 preview/presets（宿主按命令解析），这里逐命令校验。
     if schema == 2:
         commands = data.get("commands")
         if not isinstance(commands, list) or not commands:
@@ -122,6 +279,7 @@ def check_manifest(path: Path, dir_name: str, seen: set[str], errors: list[str])
                 unknown = sorted(set(ccaps) - CAPS)
                 if unknown:
                     fail(errors, path, f"commands[{i}] unknown capabilities: {', '.join(unknown)}")
+            check_preview_presets(cmd, path, errors, f"commands[{i}].")
         return
 
     kind = req_str("kind")
@@ -190,121 +348,7 @@ def check_manifest(path: Path, dir_name: str, seen: set[str], errors: list[str])
                         f"settings[{i}]: min/max must be integers with min < max",
                     )
 
-    # `preview` = declarative live preview (additive). Its keys must point at
-    # slider-backed int settings: the host reads 0..1 slider signals, not text.
-    if "preview" in data:
-        prev = data["preview"]
-        if not isinstance(prev, dict):
-            fail(errors, path, "preview must be an object")
-        else:
-            if prev.get("op") != "channel-linear":
-                fail(errors, path, "preview.op must be channel-linear")
-            keys = {}
-            if isinstance(settings, list):
-                keys = {
-                    it["key"]: it
-                    for it in settings
-                    if isinstance(it, dict) and isinstance(it.get("key"), str)
-                }
-            for field in ("gain", "bias"):
-                arr = prev.get(field)
-                if not isinstance(arr, list) or len(arr) != 3 or not all(
-                    isinstance(k, str) for k in arr
-                ):
-                    fail(errors, path, f"preview.{field} must be exactly 3 key names")
-                    continue
-                for k in arr:
-                    it = keys.get(k)
-                    if it is None:
-                        fail(errors, path, f"preview.{field}: {k!r} is not in settings")
-                    elif it.get("type") != "int" or "min" not in it or "max" not in it:
-                        fail(errors, path, f"preview.{field}: {k!r} must be an int with min/max")
-            # Optional seventh slider: the gamma tone curve key (additive, 0.1.2+).
-            gkey = prev.get("gamma")
-            if gkey is not None:
-                if not isinstance(gkey, str):
-                    fail(errors, path, "preview.gamma must be one key name")
-                else:
-                    it = keys.get(gkey)
-                    if it is None:
-                        fail(errors, path, f"preview.gamma: {gkey!r} is not in settings")
-                    elif it.get("type") != "int" or "min" not in it or "max" not in it:
-                        fail(errors, path, f"preview.gamma: {gkey!r} must be an int with min/max")
-
-    # `presets` = declarative filter table (additive). The host writes the six
-    # slider values when a preset is chosen, so numbers must land inside the
-    # declared slider ranges and every name must exist in a choice setting.
-    if "presets" in data:
-        table = data["presets"]
-        if not isinstance(table, dict):
-            fail(errors, path, "presets must be an object")
-        else:
-            choice_values = None
-            if isinstance(settings, list):
-                for it in settings:
-                    if isinstance(it, dict) and it.get("type") == "choice":
-                        choice_values = it.get("choices")
-                        break
-            if not isinstance(choice_values, list):
-                fail(errors, path, "presets requires a choice setting")
-            else:
-                if len(table) >= len(choice_values):
-                    fail(
-                        errors,
-                        path,
-                        "presets must leave one choice value as the custom sentinel",
-                    )
-            key_map = {}
-            if isinstance(settings, list):
-                key_map = {
-                    it["key"]: it
-                    for it in settings
-                    if isinstance(it, dict) and isinstance(it.get("key"), str)
-                }
-            prev = data.get("preview")
-            for name, body in table.items():
-                if isinstance(choice_values, list) and name not in choice_values:
-                    fail(errors, path, f"presets: {name!r} is not in choice.choices")
-                if name == "custom":
-                    fail(errors, path, "presets: 'custom' is the sentinel, no numbers")
-                if not isinstance(body, dict):
-                    fail(errors, path, f"presets.{name} must be an object")
-                    continue
-                for field in ("gain", "bias"):
-                    arr = body.get(field)
-                    if not isinstance(arr, list) or len(arr) != 3 or not all(
-                        isinstance(v, int) and not isinstance(v, bool) for v in arr
-                    ):
-                        fail(errors, path, f"presets.{name}.{field} must be 3 integers")
-                        continue
-                    names = prev.get(field) if isinstance(prev, dict) else None
-                    for i, v in enumerate(arr):
-                        key = names[i] if isinstance(names, list) and len(names) == 3 else None
-                        it = key_map.get(key) if isinstance(key, str) else None
-                        if it is None:
-                            continue  # preview gate already owns this failure
-                        lo, hi = it.get("min"), it.get("max")
-                        if isinstance(lo, int) and isinstance(hi, int) and not (lo <= v <= hi):
-                            fail(
-                                errors,
-                                path,
-                                f"presets.{name}.{field}[{i}]={v} outside {lo}..{hi}",
-                            )
-                # Optional gamma value: absent means the neutral 100 (identity).
-                gval = body.get("gamma")
-                if gval is not None:
-                    gkey = prev.get("gamma") if isinstance(prev, dict) else None
-                    it = key_map.get(gkey) if isinstance(gkey, str) else None
-                    if not isinstance(gval, int) or isinstance(gval, bool):
-                        fail(errors, path, f"presets.{name}.gamma must be an integer")
-                    elif it is not None:
-                        lo, hi = it.get("min"), it.get("max")
-                        if isinstance(lo, int) and isinstance(hi, int) and not (lo <= gval <= hi):
-                            fail(
-                                errors,
-                                path,
-                                f"presets.{name}.gamma={gval} outside {lo}..{hi}",
-                            )
+    check_preview_presets(data, path, errors)
 
     for key in ("description", "author"):
         if key in data and not isinstance(data[key], str):

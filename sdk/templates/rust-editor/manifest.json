@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "sdk-template-editor",
+  "name": "SDK 编辑模板",
+  "version": "0.1.0",
+  "protocol": 2,
+  "min_host": "0.6.2",
+  "kind": "editor",
+  "entry": "sdk-template-editor.exe",
+  "capabilities": ["image.read", "image.write"],
+  "platforms": ["windows-x64"],
+  "description": "参考编辑插件：反转 RGB 后新建 RPXIMG01 共享内存回写，alpha 与朝向不变。",
+  "author": "RuPix contributors",
+  "license": "MIT",
+  "released": "2026-12-22"
+}

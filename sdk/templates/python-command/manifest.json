@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "sdk-template-analyze-py",
+  "name": "SDK Python 分析模板",
+  "version": "0.1.0",
+  "protocol": 2,
+  "min_host": "0.6.2",
+  "kind": "command",
+  "entry": "sdk-template-analyze-py.exe",
+  "capabilities": ["image.read", "image.sampled", "ui.panel"],
+  "platforms": ["windows-x64"],
+  "description": "Python 标准库命令插件骨架：本地 stdio 直接跑；正式分发需把脚本与解释器打包成 .exe。",
+  "author": "RuPix contributors",
+  "license": "MIT",
+  "released": "2026-12-22",
+  "actions": [
+    {
+      "id": "sdk-template-analyze-py.summary",
+      "version": 1,
+      "title": "RGBA 摘要",
+      "mode": "once",
+      "params": [],
+      "inputs": [
+        { "name": "image", "type": "image.rgba8", "required": true, "max_pixels": 8000000 }
+      ],
+      "outputs": [
+        { "type": "text", "required": true },
+        { "type": "table", "required": false }
+      ]
+    }
+  ]
+}

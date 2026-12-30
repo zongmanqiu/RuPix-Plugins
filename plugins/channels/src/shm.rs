@@ -73,7 +73,8 @@ pub fn parse_header(bytes: &[u8]) -> Result<ImageHeader, String> {
     if (h.stride as u64) < h.width as u64 * 4 {
         return Err("stride < width*4".into());
     }
-    if h.len != h.stride.saturating_mul(h.height) {
+    // u64 乘积不会溢出（两个 u32 相乘 < u64::MAX），避免 debug panic / release 回绕绕过（m421 K1、v1 P2-9）。
+    if h.len as u64 != (h.stride as u64) * (h.height as u64) {
         return Err("len != stride*height".into());
     }
     Ok(h)
@@ -214,6 +215,10 @@ mod tests {
         assert!(parse_header(&header_bytes(4, 0, 16, 0)).is_err());
         assert!(parse_header(&header_bytes(4, 2, 15, 30)).is_err());
         assert!(parse_header(&header_bytes(4, 2, 16, 31)).is_err());
+        assert!(
+            parse_header(&header_bytes(4, 4, 0x4000_0001, 4)).is_err(),
+            "stride*height 溢出 u32 后恰好等于 len 也必须拒绝"
+        );
     }
 
     #[test]

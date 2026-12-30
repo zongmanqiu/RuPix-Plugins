@@ -1,4 +1,4 @@
-# Build the analyze bundle (schema 2: checkup + levels + channels).
+# Build the analyze bundle (schema 2: levels + channels; checkup retired 2026-11-14).
 # Each command keeps its own source project under plugins/<id>/; this script
 # builds those projects and collects their exes into one package directory.
 # Output: ../.temp/plugin-dist/analyze/

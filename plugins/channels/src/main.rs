@@ -382,13 +382,19 @@ mod tests {
             10u8, 20, 30, 255, 0xAA, 0xAA, 0xAA, 0xAA, //
             40, 50, 60, 0, 0xAA, 0xAA, 0xAA, 0xAA,
         ];
-        let out = transform(&src, 1, 2, 8, Params {
-            r: Channel::INVERT,
-            g: Channel::INVERT,
-            b: Channel::INVERT,
-            gamma: GAMMA_NEUTRAL,
-            preset: Preset::Invert,
-        });
+        let out = transform(
+            &src,
+            1,
+            2,
+            8,
+            Params {
+                r: Channel::INVERT,
+                g: Channel::INVERT,
+                b: Channel::INVERT,
+                gamma: GAMMA_NEUTRAL,
+                preset: Preset::Invert,
+            },
+        );
         assert_eq!(out[0..4], [245, 235, 225, 255]);
         assert_eq!(out[4..8], [0xAA; 4]);
         assert_eq!(out[8..12], [215, 205, 195, 0]);
@@ -406,10 +412,7 @@ mod tests {
         assert_eq!(p.preset, Preset::Custom);
         assert_eq!(p.r, Channel::INVERT);
         assert_eq!(p.g, Channel::NEUTRAL);
-        assert_eq!(p.b, Channel {
-            gain: 0,
-            bias: 0
-        });
+        assert_eq!(p.b, Channel { gain: 0, bias: 0 });
     }
 
     #[test]
@@ -432,7 +435,10 @@ mod tests {
         let n2 = preset_numbers(org).expect("original writes its numbers");
         assert_eq!(n2["r_gain"], "100");
         assert_eq!(n2["r_bias"], "0");
-        assert!(preset_numbers(Params::DEFAULT).is_none(), "custom stays quiet");
+        assert!(
+            preset_numbers(Params::DEFAULT).is_none(),
+            "custom stays quiet"
+        );
     }
 
     #[test]
@@ -471,7 +477,10 @@ mod tests {
         for (v, want) in [(0, 0), (32, 4), (64, 16), (128, 64), (255, 255)] {
             assert_eq!(crush[v], want, "crush at {v}");
         }
-        assert!(lift[64] > 64 && crush[64] < 64, "shadows move, ends stay put");
+        assert!(
+            lift[64] > 64 && crush[64] < 64,
+            "shadows move, ends stay put"
+        );
         assert_eq!(gamma_table(180)[64], 118);
     }
 

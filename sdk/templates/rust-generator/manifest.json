@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "sdk-template-generate",
+  "name": "SDK 生成模板",
+  "version": "0.1.0",
+  "protocol": 2,
+  "min_host": "0.6.2",
+  "kind": "command",
+  "entry": "sdk-template-generate.exe",
+  "capabilities": ["ui.panel"],
+  "platforms": ["windows-x64"],
+  "description": "参考 generator 骨架：按参数生成候选 PNG 输出块；不写文件、不回写编辑态。",
+  "author": "RuPix contributors",
+  "license": "MIT",
+  "released": "2026-12-22",
+  "actions": [
+    {
+      "id": "sdk-template-generate.checkerboard",
+      "version": 1,
+      "title": "生成棋盘图",
+      "description": "生成一张候选 PNG；没有资源 id/版本/租约，也不执行显式保存。",
+      "mode": "once",
+      "params": [
+        { "key": "width", "label": "宽度", "type": "int", "min": 1, "max": 256, "default": 64 },
+        { "key": "height", "label": "高度", "type": "int", "min": 1, "max": 256, "default": 64 },
+        {
+          "key": "scheme",
+          "label": "配色",
+          "type": "choice",
+          "choices": ["mono", "ocean", "sunset"],
+          "default": "mono"
+        }
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "type": "image",
+          "required": true,
+          "media_type": "image/png",
+          "max_pixels": 65536,
+          "max_bytes": 4194304
+        },
+        { "type": "text", "required": false }
+      ]
+    }
+  ]
+}

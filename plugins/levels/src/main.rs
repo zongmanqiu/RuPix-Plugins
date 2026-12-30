@@ -79,10 +79,7 @@ fn build_response(request: &Value, want_image: bool) -> Value {
         return json!({"protocol":2,"ok":false,"error":
             "整图没有可见像素（全部 alpha=0），没有明暗分布可统计。"});
     }
-    let protocol = request
-        .get("protocol")
-        .and_then(Value::as_u64)
-        .unwrap_or(1);
+    let protocol = request.get("protocol").and_then(Value::as_u64).unwrap_or(1);
     if protocol >= 2 {
         // 协议 v2：一次运行输出一张面板卡，卡内按顺序放图、摘要表、完整报告表。
         let mut outputs = Vec::new();
@@ -204,7 +201,10 @@ mod tests {
         let req = json!({"protocol":1,"id":"levels","image_path":"C:\\a.png"});
         let r = build_response(&req, true);
         assert_eq!(r["ok"], json!(false));
-        assert!(r["error"].as_str().unwrap_or_default().contains("image 字段缺席"));
+        assert!(r["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("image 字段缺席"));
         assert!(r.get("open_image").is_none(), "失败不许顺手回一张空图");
     }
 
@@ -235,7 +235,9 @@ mod tests {
         let h = Histogram::accumulate(&Raster {
             width: 2,
             height: 2,
-            rgba: vec![255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255],
+            rgba: vec![
+                255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255,
+            ],
         });
         let (ext, b64) = chart_payload(&h);
         assert_eq!(ext, "PNG");
@@ -245,10 +247,9 @@ mod tests {
             &b64[..b64.len().min(24)]
         );
         assert_eq!(b64.len() % 4, 0, "base64 长度必须补齐到 4 的倍数");
-        assert!(b64.bytes().all(|b| b.is_ascii_alphanumeric()
-            || b == b'+'
-            || b == b'/'
-            || b == b'='));
+        assert!(b64
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'='));
     }
 
     #[test]
@@ -280,7 +281,10 @@ mod tests {
             "\\\\.\\pipe\\rupix-ext-1".to_string(),
             "--rupix-protocol=1".to_string(),
         ];
-        assert_eq!(arg_value(&args, "--rupix-pipe"), Some("\\\\.\\pipe\\rupix-ext-1"));
+        assert_eq!(
+            arg_value(&args, "--rupix-pipe"),
+            Some("\\\\.\\pipe\\rupix-ext-1")
+        );
         assert_eq!(arg_value(&args, "--rupix-protocol"), Some("1"));
     }
 }

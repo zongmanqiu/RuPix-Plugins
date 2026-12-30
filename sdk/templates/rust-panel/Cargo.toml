@@ -1,0 +1,12 @@
+[package]
+name = "rupix-sdk-template-panel"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+strip = true

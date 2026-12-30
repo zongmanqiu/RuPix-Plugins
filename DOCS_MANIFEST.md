@@ -21,6 +21,22 @@
 | `docs/releasing.md` | 版本、tag、资产、清单指向或发布检查单变化 | 自检 |
 | `docs/licensing.md` | 本仓授权口径或供应链流程变化 | `python tools/check_licenses.py` |
 | `docs/pitfalls.md` | 新增踩坑（编号只增） | 自检 |
+| `docs/sdk-and-templates.md` | SDK 分层、模板目录或宿主可执行能力边界变化 | `python tools/check_docs.py` + SDK selftest + 模板 `cargo test` |
+| `docs/local-development.md` | 本地诊断工具、stdio 开发开关或 root 未打包目录接线方案变化 | `python tools/check_docs.py` + `cd sdk/python && python -m rupix_sdk.cli selftest` |
+| `docs/open-indexes.md` | 插件来源、自定义清单合并规则或开放分发口径变化 | `python tools/check_docs.py` + 示例 JSON 自检 |
+| `docs/open-governance.md` | RFC / 兼容 / 弃用 / 变更日志口径变化 | `python tools/check_docs.py` |
+| `docs/rfc-template.md` | RFC 写作骨架变化 | 自检 |
+| `docs/ecosystem-changelog.template.md` | 生态变更日志骨架变化 | 自检 |
+| `sdk/README.md` | SDK 目录、安装方式或独立自检命令变化 | `cd sdk/python && python -m rupix_sdk.selftest` |
+| `sdk/templates/rust-command/README.md` | 命令分析模板用法或能力边界变化 | `python tools/check_docs.py` + 模板 `cargo test` |
+| `sdk/templates/rust-command/HISTORY.md` | 命令分析模板对外可见变化 | `python tools/check_docs.py` 第 5 查口径对齐 `manifest.json` |
+| `sdk/templates/rust-generator/README.md` | generator 骨架用法或边界变化 | `python tools/check_docs.py` + 模板 `cargo test` |
+| `sdk/templates/rust-editor/README.md` | 编辑回写模板用法或回帧时序变化 | `python tools/check_docs.py` + 模板 `cargo test` |
+| `sdk/templates/rust-panel/README.md` | 面板作者骨架用法或运行状态变化 | `python tools/check_docs.py` + 模板 `cargo test` |
+| `sdk/templates/python-command/README.md` | Python 命令模板用法或 SDK 导入方式变化 | `python tools/check_docs.py` + `cd sdk/python && python -m rupix_sdk.cli probe-stdio ...` |
+| `protocol/action-descriptor.example.json` | 动作声明示例或宿主可执行边界变化 | `cd sdk/python && python -m rupix_sdk.cli validate-manifest ../../protocol/action-descriptor.example.json`（目录诊断另用 `python -m rupix_sdk.cli diagnose <插件目录>`） |
+| `protocol/local-development-guide.md` | 本地 stdio 开发帧或诊断命令变化 | `cd sdk/python && python -m rupix_sdk.selftest` |
+| `protocol/self-hosted-plugins.example.json` | 自定义索引条目示例变化 | 自检 + 示例 JSON 解析 |
 | `THIRD-PARTY-NOTICES.md` | 新增/升级任何第三方依赖，或**随包**任何外部可执行文件时 | `python tools/check_licenses.py`（版本与许可证实读 `cargo metadata`，白名单对不上即红） |
 | `plugins.json` | 插件目录生成规则 / 远程地址变化 | 生成器/自检 |
 | `tools/check_secrets.py` | 凭据形态变化（新令牌前缀、新的口令写法） | 它自己的 `--selftest`（六条判据 + 四组不误报 + 失明臂） |

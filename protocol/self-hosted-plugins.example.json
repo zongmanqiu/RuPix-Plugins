@@ -1,0 +1,39 @@
+[
+  {
+    "id": "community-angular-scan",
+    "name": "社区角度扫描",
+    "version": "0.2.0",
+    "protocol": 2,
+    "min_host": "0.6.2",
+    "kind": "command",
+    "description": "由社区作者自托管的示例条目；字段沿用 plugins.json，url 是自建下载列（http(s) 前缀）；homepage 为作者站点占位字段，宿主当前不解析、不展示。",
+    "capabilities": ["image.read", "image.sampled"],
+    "released": "2026-12-22",
+    "author": "community example",
+    "license": "MIT",
+    "file": "community-angular-scan_0.2.0.zip",
+    "size": 123456,
+    "url": "https://example.invalid/plugins/community-angular-scan_0.2.0.zip",
+    "source": "社区示例目录",
+    "homepage": "https://example.invalid/plugins/community-angular-scan"
+  },
+  {
+    "id": "lab-generator",
+    "name": "实验室生成器",
+    "version": "0.1.0",
+    "protocol": 2,
+    "min_host": "0.6.2",
+    "kind": "command",
+    "description": "generator 骨架的自定义分发示例；保留 gitee 列，没选到该列时用 url（http(s) 前缀）；homepage 为作者站点占位字段，宿主当前不解析、不展示。",
+    "capabilities": ["ui.panel"],
+    "released": "2026-12-22",
+    "author": "lab example",
+    "license": "MIT",
+    "file": "lab-generator_0.1.0.zip",
+    "size": 65432,
+    "url": "https://example.invalid/plugins/lab-generator_0.1.0.zip",
+    "gitee": "https://gitee.com/example/lab-generator/releases/download/0.1.0/lab-generator_0.1.0.zip",
+    "source": "实验室静态站",
+    "homepage": "https://example.invalid/lab-generator"
+  }
+]

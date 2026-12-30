@@ -3,10 +3,8 @@
 //! 布局：32 字节头 —— magic `RPXIMG01`、width / height / stride / len（u32 LE）、
 //! 8 字节保留 —— 紧跟 RGBA8 像素。宿主建映射、写像素，我们**只读**。
 //!
-//! ★ 这份与 `plugins/checkup/src/shm.rs` 形状相同，**是刻意的第二份**：插件仓库里每枚插件
-//!   是一个独立可执行文件（各自的 `Cargo.lock`，没有 workspace），抽共用 crate 要先给仓库
-//!   加一层构建结构。**重开条件**：第三枚吃像素的插件出现时，把两份合并成 `kit/`。
-//!   合并前，两处的协议常量（magic / 头长）都由 `protocol/protocol-v1.md` §5 这一份正本管着。
+//! ★ 协议常量（magic / 头长 / stride 判据）的唯一正本是 `protocol/protocol-v1.md` §5；
+//!   吃像素的插件已有 5 枚，各自按同一判据校验 `len == u64(stride) * u64(height)`（无裸 u32 乘法）。
 
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{CloseHandle, GetLastError, HANDLE};
@@ -73,7 +71,8 @@ pub fn parse_header(bytes: &[u8]) -> Result<ImageHeader, String> {
     if (header.stride as u64) < header.width as u64 * 4 {
         return Err("共享内存 stride 小于 width*4".into());
     }
-    if header.len != header.stride * header.height {
+    // u64 乘积不会溢出（两个 u32 相乘 < u64::MAX），避免 debug panic / release 回绕绕过（m421 K1、v1 P2-9）。
+    if header.len as u64 != (header.stride as u64) * (header.height as u64) {
         return Err("共享内存 len 不等于 stride*height".into());
     }
     Ok(header)
@@ -170,6 +169,11 @@ mod tests {
         assert!(
             parse_header(&header_bytes(10, 10, 40, 401)).is_err(),
             "len 不符"
+        );
+        // m421 K1 / v1 P2-9：u32 回绕判据不得放行畸形头。
+        assert!(
+            parse_header(&header_bytes(4, 4, 0x4000_0001, 4)).is_err(),
+            "stride*height 溢出 u32 后恰好等于 len 也必须拒绝"
         );
     }
 

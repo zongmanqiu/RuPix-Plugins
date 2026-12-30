@@ -13,6 +13,62 @@
     "min_host",
     "platforms"
   ],
+  "$defs": {
+    "preview": {
+      "type": "object",
+      "description": "声明式显示层变换（加法式字段）：宿主按此声明在**看图窗当前显示的位图**上实时演算同一组参数，拖滑块即变色；不再画窗内缩略图。插件的正式整图编辑（image.write）仍服务于不弹窗的路径。缺省 = 不做实时变换",
+      "required": ["op", "gain", "bias"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "enum": ["channel-linear"], "description": "通道线性变换：out = clamp(in * gain/100 + bias)，i64 整除向零截断" },
+        "gain": { "type": "array", "items": { "type": "string" }, "minItems": 3, "maxItems": 3, "description": "settings 里三个增益项的 key，顺序 R/G/B；必须是带 min/max 的 int" },
+        "bias": { "type": "array", "items": { "type": "string" }, "minItems": 3, "maxItems": 3, "description": "settings 里三个偏置项的 key，顺序 R/G/B；必须是带 min/max 的 int" },
+        "gamma": { "type": "string", "minLength": 1, "description": "可选：settings 里暗部补偿项的 key；必须指向带 min/max 的 int（第 7 条滑块）" }
+      }
+    },
+    "presets": {
+      "type": "object",
+      "description": "声明式滤镜预设（加法式字段）：取值 → {gain:[3 整数], bias:[3 整数]}，顺序 R/G/B。选中时宿主把这六个数写进滑块，效果立刻上屏；拖滑块自动回落「自定义」。键必须都在某个 choice 的 choices 里，并留至少一个不在表里的取值当自定义哨兵；数值必须落在 preview 所指滑块声明的 min/max 内",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["gain", "bias"],
+        "additionalProperties": false,
+        "properties": {
+          "gain": { "type": "array", "items": { "type": "integer" }, "minItems": 3, "maxItems": 3 },
+          "bias": { "type": "array", "items": { "type": "integer" }, "minItems": 3, "maxItems": 3 },
+          "gamma": { "type": "integer", "description": "可选：暗部补偿曲线值（100=恒等）；仅当 preview.gamma 声明该键时允许，且必须落在对应滑块 min/max 内" }
+        }
+      }
+    },
+    "gamma_requires_preview": {
+      "description": "与宿主 core/ext.rs::parse_presets 一致：任一 presets.*.gamma 都要求同层 preview.gamma 声明；否则 presets 全表不得出现 gamma",
+      "anyOf": [
+        {
+          "required": ["preview"],
+          "properties": { "preview": { "required": ["gamma"] } }
+        },
+        {
+          "properties": {
+            "presets": {
+              "type": "object",
+              "additionalProperties": { "not": { "required": ["gamma"] } }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    { "$ref": "#/$defs/gamma_requires_preview" },
+    {
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/gamma_requires_preview" }
+        }
+      }
+    }
+  ],
   "properties": {
     "schema": { "enum": [1, 2] },
     "id": {
@@ -46,7 +102,9 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^(?![A-Za-z]:)(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\).*$"
-          }
+          },
+          "preview": { "$ref": "#/$defs/preview" },
+          "presets": { "$ref": "#/$defs/presets" }
         }
       }
     },
@@ -110,30 +168,8 @@
       "default": false,
       "description": "运行时参数窗（加法式字段）：点插件菜单先由宿主渲染同一套 settings 窗口；声明了 preview 的编辑型拖动即实时生效，「完成」只保存参数；老插件仍按「应用」启动。必须同时声明非空 settings。快捷键仍直接用上次保存的值运行"
     },
-    "presets": {
-      "type": "object",
-      "description": "声明式滤镜预设（加法式字段）：取值 → {gain:[3 整数], bias:[3 整数]}，顺序 R/G/B。选中时宿主把这六个数写进滑块，效果立刻上屏；拖滑块自动回落「自定义」。键必须都在某个 choice 的 choices 里，并留至少一个不在表里的取值当自定义哨兵；数值必须落在 preview 所指滑块声明的 min/max 内",
-      "additionalProperties": {
-        "type": "object",
-        "required": ["gain", "bias"],
-        "additionalProperties": false,
-        "properties": {
-          "gain": { "type": "array", "items": { "type": "integer" }, "minItems": 3, "maxItems": 3 },
-          "bias": { "type": "array", "items": { "type": "integer" }, "minItems": 3, "maxItems": 3 }
-        }
-      }
-    },
-    "preview": {
-      "type": "object",
-      "description": "声明式显示层变换（加法式字段）：宿主按此声明在**看图窗当前显示的位图**上实时演算同一组参数，拖滑块即变色；不再画窗内缩略图。插件的正式整图编辑（image.write）仍服务于不弹窗的路径。缺省 = 不做实时变换",
-      "required": ["op", "gain", "bias"],
-      "additionalProperties": false,
-      "properties": {
-        "op": { "enum": ["channel-linear"], "description": "通道线性变换：out = clamp(in * gain/100 + bias)，i64 整除向零截断" },
-        "gain": { "type": "array", "items": { "type": "string" }, "minItems": 3, "maxItems": 3, "description": "settings 里三个增益项的 key，顺序 R/G/B；必须是带 min/max 的 int" },
-        "bias": { "type": "array", "items": { "type": "string" }, "minItems": 3, "maxItems": 3, "description": "settings 里三个偏置项的 key，顺序 R/G/B；必须是带 min/max 的 int" }
-      }
-    },
+    "presets": { "$ref": "#/$defs/presets" },
+    "preview": { "$ref": "#/$defs/preview" },
     "settings": {
       "type": "array",
       "description": "声明式设置项（协议 v1 加法式新增）：给了它，宿主**自己渲染**设置窗（齿轮 → 宿主窗口），不再以 action=settings 拉起插件；与 settings_ui 二选一。必须同时声明 settings.read 与 settings.write。type=hotkey 的那一项就是该插件的动态热键。",

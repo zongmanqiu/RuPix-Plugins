@@ -125,7 +125,11 @@ mod tests {
         for _ in 0..4 {
             rgba.extend_from_slice(&[10, 20, 30, 255]);
         }
-        let png = encode_png(&Raster { width: 2, height: 2, rgba });
+        let png = encode_png(&Raster {
+            width: 2,
+            height: 2,
+            rgba,
+        });
         assert_eq!(&png[0..8], b"\x89PNG\r\n\x1a\n");
         let mut pos = 8usize;
         let mut tags = Vec::new();
@@ -133,17 +137,16 @@ mod tests {
             let len = u32::from_be_bytes(png[pos..pos + 4].try_into().unwrap()) as usize;
             let tag = &png[pos + 4..pos + 8];
             let body = &png[pos + 4..pos + 8 + len];
-            let want = u32::from_be_bytes(
-                png[pos + 8 + len..pos + 12 + len]
-                    .try_into()
-                    .unwrap(),
-            );
+            let want = u32::from_be_bytes(png[pos + 8 + len..pos + 12 + len].try_into().unwrap());
             assert_eq!(crc32(body), want, "chunk {:?} 的 CRC 不对", tag);
             tags.push(tag.to_vec());
             pos += 12 + len;
         }
         assert_eq!(pos, png.len());
-        assert_eq!(tags, vec![b"IHDR".to_vec(), b"IDAT".to_vec(), b"IEND".to_vec()]);
+        assert_eq!(
+            tags,
+            vec![b"IHDR".to_vec(), b"IDAT".to_vec(), b"IEND".to_vec()]
+        );
         let ihdr = &png[16..16 + 13];
         assert_eq!(u32::from_be_bytes(ihdr[0..4].try_into().unwrap()), 2);
         assert_eq!(u32::from_be_bytes(ihdr[4..8].try_into().unwrap()), 2);

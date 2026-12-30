@@ -84,10 +84,7 @@ fn run() -> Result<(), String> {
 
 fn engine_dir() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("取插件路径失败：{e}"))?;
-    Ok(exe
-        .parent()
-        .ok_or("插件路径没有父目录")?
-        .join("engine"))
+    Ok(exe.parent().ok_or("插件路径没有父目录")?.join("engine"))
 }
 
 /// 请求 → 响应。独立成函数，让"没给像素 / 未知 action / 假映射"这些失败臂能被单测直接命中。
@@ -249,10 +246,7 @@ fn parse_lines(text: &str) -> String {
         list.push((n, body[..end].to_string()));
     }
     list.sort_by_key(|x| x.0);
-    list.into_iter()
-        .map(|x| x.1)
-        .collect::<Vec<_>>()
-        .join("\n")
+    list.into_iter().map(|x| x.1).collect::<Vec<_>>().join("\n")
 }
 
 fn read_frame(stream: &mut impl Read) -> Result<Vec<u8>, String> {

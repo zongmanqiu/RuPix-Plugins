@@ -59,7 +59,7 @@ fn num(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::with_capacity(s.len() + s.len() / 3);
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
@@ -101,9 +101,9 @@ impl Histogram {
                 }
                 let l = luma(r, g, b);
                 let vals = [r, g, b, l];
-                for ch in 0..4 {
-                    out.bins[ch][vals[ch] as usize] += 1;
-                    out.sum[ch] += vals[ch] as u64;
+                for (ch, &v) in vals.iter().enumerate() {
+                    out.bins[ch][v as usize] += 1;
+                    out.sum[ch] += v as u64;
                 }
                 out.counted += 1;
             }
@@ -123,7 +123,7 @@ impl Histogram {
         if self.counted == 0 {
             return 0;
         }
-        let half = (self.counted + 1) / 2;
+        let half = self.counted.div_ceil(2);
         let mut acc = 0u64;
         for (i, n) in self.bins[ch].iter().enumerate() {
             acc += *n as u64;
@@ -157,10 +157,7 @@ impl Histogram {
 
     /// 亮度落在 `[lo, hi]` 的像素数（含两端）——暗部与高光溢出都走这里。
     pub fn luma_range(&self, lo: usize, hi: usize) -> u64 {
-        self.bins[CH_L][lo..=hi]
-            .iter()
-            .map(|n| *n as u64)
-            .sum()
+        self.bins[CH_L][lo..=hi].iter().map(|n| *n as u64).sum()
     }
 
     pub fn total_pixels(&self) -> u64 {
@@ -207,10 +204,7 @@ impl Histogram {
             "峰值占比",
             format!("{:.2}%", pct(self.bins[CH_L][peak] as u64)),
         ));
-        rows.push((
-            "暗部溢出",
-            format!("{}（{:.2}%）", num(dark), pct(dark)),
-        ));
+        rows.push(("暗部溢出", format!("{}（{:.2}%）", num(dark), pct(dark))));
         rows.push((
             "高光溢出",
             format!("{}（{:.2}%）", num(bright), pct(bright)),
@@ -225,7 +219,11 @@ impl Histogram {
     /// 纯文本报告（v1）：行头补全角空格到同宽，内容跟在后面。
     pub fn report_with(&self, input: Input) -> String {
         let rows = self.report_rows(input);
-        let max_label = rows.iter().map(|(k, _)| k.chars().count()).max().unwrap_or(0);
+        let max_label = rows
+            .iter()
+            .map(|(k, _)| k.chars().count())
+            .max()
+            .unwrap_or(0);
         let mut out = String::new();
         for (label, value) in rows {
             out.push_str(label);
@@ -283,11 +281,7 @@ mod tests {
 
     #[test]
     fn peak_ties_go_to_the_lowest_bin_and_median_is_a_real_bin() {
-        let r = raster(
-            &[[10, 20, 30, 255], [200, 210, 220, 255]],
-            2,
-            1,
-        );
+        let r = raster(&[[10, 20, 30, 255], [200, 210, 220, 255]], 2, 1);
         let h = Histogram::accumulate(&r);
         assert_eq!(h.peak_bin(CH_R), 10, "平票不许依赖遍历方向");
         assert_eq!(h.median_bin(CH_R), 10, "两点的中位数落在较暗那箱");
@@ -315,7 +309,10 @@ mod tests {
         let rows = h.report_rows(Input::FULL);
         let labels: Vec<&str> = rows.iter().map(|(k, _)| *k).collect();
         for banned in ["读法", "图形", "纵轴", "三通道均值", "统计范围"] {
-            assert!(!labels.contains(&banned), "报告里不许再有说明性行：{banned}");
+            assert!(
+                !labels.contains(&banned),
+                "报告里不许再有说明性行：{banned}"
+            );
         }
         let value = |name: &str| {
             rows.iter()
@@ -335,7 +332,12 @@ mod tests {
         let r = raster(&[[10, 20, 30, 255]; 4], 2, 2);
         let h = Histogram::accumulate(&r);
 
-        assert_eq!(h.report_rows(Input::FULL).iter().find(|(k, _)| *k == "覆盖率"), None);
+        assert_eq!(
+            h.report_rows(Input::FULL)
+                .iter()
+                .find(|(k, _)| *k == "覆盖率"),
+            None
+        );
         assert_eq!(
             Input {
                 source: Some((2, 2)),
@@ -372,5 +374,4 @@ mod tests {
         assert!(text.contains("亮度均值"), "{text}");
         assert!(!text.contains("读法"), "{text}");
     }
-
 }

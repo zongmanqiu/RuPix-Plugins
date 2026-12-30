@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "sdk.demo",
+  "name": "SDK 示例",
+  "version": "0.1.0",
+  "protocol": 2,
+  "min_host": "0.6.2",
+  "kind": "command",
+  "platforms": ["windows-x64"],
+  "description": "命令分析与 generator 骨架的动作声明示例；actions 是现有 manifest 的加法字段。",
+  "author": "RuPix contributors",
+  "license": "MIT",
+  "released": "2026-12-22",
+  "commands": [
+    {
+      "id": "analyze",
+      "name": "像素摘要",
+      "kind": "command",
+      "entry": "sdk-demo-analyze.exe",
+      "capabilities": ["image.read", "image.sampled", "ui.panel"]
+    },
+    {
+      "id": "generate",
+      "name": "候选图生成",
+      "kind": "command",
+      "entry": "sdk-demo-generate.exe",
+      "capabilities": ["ui.panel"]
+    }
+  ],
+  "actions": [
+    {
+      "id": "sdk.demo.analyze",
+      "version": 1,
+      "title": "像素摘要",
+      "description": "读取宿主下发的 RGBA8 整图，返回文本摘要与统计表。",
+      "mode": "once",
+      "params": [
+        {
+          "key": "sample.max_pixels",
+          "label": "最多采样像素",
+          "type": "int",
+          "min": 1000,
+          "max": 8000000,
+          "default": 200000
+        }
+      ],
+      "inputs": [
+        {
+          "name": "image",
+          "type": "image.rgba8",
+          "required": true,
+          "max_pixels": 8000000
+        }
+      ],
+      "outputs": [
+        { "type": "text", "required": true },
+        { "type": "table", "required": false, "multiple": true }
+      ]
+    },
+    {
+      "id": "sdk.demo.generate",
+      "version": 1,
+      "title": "候选图生成",
+      "description": "按参数生成候选 PNG；不写文件、不回写编辑态。",
+      "mode": "once",
+      "params": [
+        { "key": "width", "label": "宽度", "type": "int", "min": 1, "max": 256, "default": 64 },
+        { "key": "height", "label": "高度", "type": "int", "min": 1, "max": 256, "default": 64 },
+        {
+          "key": "scheme",
+          "label": "配色",
+          "type": "choice",
+          "choices": ["mono", "ocean", "sunset"],
+          "default": "mono"
+        }
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "type": "image",
+          "required": true,
+          "media_type": "image/png",
+          "max_pixels": 65536,
+          "max_bytes": 4194304
+        },
+        { "type": "text", "required": false }
+      ]
+    }
+  ]
+}

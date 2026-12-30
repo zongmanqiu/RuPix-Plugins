@@ -60,10 +60,43 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+# Duplicated shm/protocol ABI constants machine check (m421 K3).
+& python (Join-Path $root "tools\check_constants.py")
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "plugin ABI constants gate failed"
+    exit $LASTEXITCODE
+}
+
+# Rust quality gate (F-13): fmt / clippy -D warnings / test for EVERY Rust package,
+# including source-only plugin sources and SDK templates (authors copy them).
+$crates = @()
+Get-ChildItem -LiteralPath $plugins -Directory | ForEach-Object {
+    $c = Join-Path $_.FullName "Cargo.toml"
+    if (Test-Path -LiteralPath $c) { $crates += $c }
+}
+Get-ChildItem -LiteralPath (Join-Path $root "sdk\templates") -Directory | ForEach-Object {
+    $c = Join-Path $_.FullName "Cargo.toml"
+    if (Test-Path -LiteralPath $c) { $crates += $c }
+}
+if ($crates.Count -eq 0) {
+    Write-Error "Rust gate found no Cargo.toml (gate is blind)"
+    exit 1
+}
+foreach ($c in $crates) {
+    $label = $c.Substring($root.Length + 1)
+    Write-Host "== rust gate: $label =="
+    & cargo fmt --manifest-path $c -- --check
+    if ($LASTEXITCODE -ne 0) { Write-Error "cargo fmt failed: $label"; exit $LASTEXITCODE }
+    & cargo clippy --manifest-path $c --all-targets --release -- -D warnings
+    if ($LASTEXITCODE -ne 0) { Write-Error "cargo clippy failed: $label"; exit $LASTEXITCODE }
+    & cargo test --manifest-path $c --release -- --test-threads=1
+    if ($LASTEXITCODE -ne 0) { Write-Error "cargo test failed: $label"; exit $LASTEXITCODE }
+}
+
 New-Item -ItemType Directory -Force -Path $distRoot | Out-Null
 
 $built = 0
-# 已并入 analyze 的源码目录：保留源码，但不再作为独立插件打包。
+# Source-only directories merged into analyze: keep sources, do not package standalone.
 $source_only = @("checkup", "levels", "channels")
 Get-ChildItem -LiteralPath $plugins -Directory | ForEach-Object {
     $id = $_.Name

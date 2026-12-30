@@ -77,7 +77,8 @@ pub fn parse_header(bytes: &[u8]) -> Result<ImageHeader, String> {
     if (header.stride as u64) < header.width as u64 * 4 {
         return Err("共享内存 stride 小于 width*4".into());
     }
-    if header.len != header.stride * header.height {
+    // u64 乘积不会溢出（两个 u32 相乘 < u64::MAX），避免 debug panic / release 回绕绕过（m421 K1、v1 P2-9）。
+    if header.len as u64 != (header.stride as u64) * (header.height as u64) {
         return Err("共享内存 len 不等于 stride*height".into());
     }
     Ok(header)
